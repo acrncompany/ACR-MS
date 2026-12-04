@@ -1,12 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  DestroyRef,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -92,8 +84,10 @@ export class PersonFormPage {
   protected readonly labels = PERSON_LABELS[this.kind];
   protected readonly backLink = this.kind === 'employee' ? '/hr/people' : '/hr/people/articles';
   /** Cancel goes back to the record when editing, to the list when creating. */
+  private readonly recordBase =
+    this.kind === 'employee' ? '/hr/people/employees' : '/hr/people/articles';
   protected readonly cancelLink = this.personId
-    ? `${this.backLink}/${this.personId}`
+    ? `${this.recordBase}/${this.personId}`
     : this.backLink;
   /** Shown in the header when editing; a new record has no code until it is saved. */
   protected readonly code = signal<string | null>(null);
@@ -110,8 +104,6 @@ export class PersonFormPage {
   protected readonly saving = signal(false);
   protected readonly serverError = signal<string | null>(null);
 
-  protected readonly departments = signal<DirectoryOption[]>([]);
-  private readonly allDesignations = signal<DirectoryOption[]>([]);
   private readonly managers = signal<DirectoryOption[]>([]);
   /** Possible reporting managers (nobody reports to themselves). */
   protected readonly managerChoices = computed(() =>
@@ -130,8 +122,6 @@ export class PersonFormPage {
     email: ['', Validators.email],
     mobNo: ['', Validators.pattern(MOB_NO)],
     joinDate: [null as Date | null, Validators.required],
-    departmentId: [''],
-    designationId: [''],
     reportingManagerId: [''],
     status: ['Active' as DirectoryStatus],
     dateOfBirth: [null as Date | null],
@@ -153,41 +143,10 @@ export class PersonFormPage {
     bankBranch: [''],
   });
 
-  private readonly departmentId = toSignal(this.form.controls.departmentId.valueChanges, {
-    initialValue: '',
-  });
-  /** Designations of the chosen department (all of them while no department is chosen). */
-  protected readonly designations = computed(() => {
-    const department = this.departmentId();
-    return department
-      ? this.allDesignations().filter((d) => d.departmentId === department)
-      : this.allDesignations();
-  });
-
   constructor() {
     // No code preview: the server issues the code atomically when the record is saved.
-    this.repo.departmentOptions().subscribe((d) => this.departments.set(d));
-    this.repo.designationOptions().subscribe((d) => this.allDesignations.set(d));
     this.repo.employeeOptions().subscribe((e) => this.managers.set(e));
     if (this.personId) this.loadForEdit(this.personId);
-
-    const destroyed = takeUntilDestroyed(inject(DestroyRef));
-    // A designation belongs to one department: choosing it sets the department, and changing
-    // the department clears a designation of another department.
-    this.form.controls.designationId.valueChanges.pipe(destroyed).subscribe((id) => {
-      const designation = this.allDesignations().find((d) => d.id === id);
-      if (designation?.departmentId) {
-        this.form.controls.departmentId.setValue(designation.departmentId);
-      }
-    });
-    this.form.controls.departmentId.valueChanges.pipe(destroyed).subscribe((department) => {
-      const current = this.allDesignations().find(
-        (d) => d.id === this.form.controls.designationId.value,
-      );
-      if (current && department && current.departmentId !== department) {
-        this.form.controls.designationId.setValue('');
-      }
-    });
   }
 
   private loadForEdit(id: string): void {
@@ -200,8 +159,6 @@ export class PersonFormPage {
           email: p.email,
           mobNo: p.mobNo,
           joinDate: isoToDate(p.joinDate),
-          departmentId: p.departmentId ?? '',
-          designationId: p.designationId ?? '',
           reportingManagerId: p.reportingManagerId ?? '',
           status: p.status,
           dateOfBirth: isoToDate(p.dateOfBirth),
@@ -258,8 +215,6 @@ export class PersonFormPage {
       lastName: text(v.lastName),
       email: text(v.email),
       mobNo: text(v.mobNo),
-      departmentId: v.departmentId || null,
-      designationId: v.designationId || null,
       reportingManagerId: v.reportingManagerId || null,
       joinDate: dateToIso(v.joinDate),
       status: v.status,
@@ -294,7 +249,7 @@ export class PersonFormPage {
       this.repo.updatePerson(this.kind, this.personId, input).subscribe({
         next: (updated) => {
           this.snackBar.open('Saved', 'OK', { duration: 3000 });
-          void this.router.navigate([this.backLink, updated.id]);
+          void this.router.navigate([this.recordBase, updated.id]);
         },
         error: (e: unknown) => this.fail(e),
       });

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { UnauthorizedError, ValidationError } from '../../../core/errors/app-error.js';
+import { AppError, UnauthorizedError, ValidationError } from '../../../core/errors/app-error.js';
 import { utcNow } from '../../../core/utils/clock.js';
 import { RecordAuditUseCase } from '../../audit/domain/record-audit.use-case.js';
 import { SetUserPasswordUseCase } from '../../user/domain/active-users.use-cases.js';
@@ -63,6 +63,31 @@ export class VerifyUserPasswordUseCase {
     const user = await this.findUser.execute(userId);
     if (!user) return false;
     return this.hasher.verify(password, user.passwordHash);
+  }
+}
+
+/**
+ * Re-authentication without a side effect: checks the signed-in user's own password (used to
+ * unlock the Password Manager page). A wrong password is a 403 `INVALID_PASSWORD` and is audited.
+ */
+@Injectable()
+export class ConfirmOwnPasswordUseCase {
+  constructor(
+    private readonly verify: VerifyUserPasswordUseCase,
+    private readonly audit: RecordAuditUseCase,
+  ) {}
+
+  async execute(identity: AuthIdentity, password: string, client: ClientContext): Promise<void> {
+    const ok = await this.verify.execute(identity.userId, password);
+    await this.audit.execute({
+      action: ok ? 'auth.password.confirm' : 'auth.password.confirm.failure',
+      entity: 'user',
+      entityId: identity.userId,
+      userId: identity.userId,
+      changes: { purpose: 'password_manager_unlock' },
+      ip: client.ip,
+    });
+    if (!ok) throw new AppError('INVALID_PASSWORD', 'Your password is incorrect', 403);
   }
 }
 

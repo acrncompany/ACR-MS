@@ -1,6 +1,6 @@
 @if (sheet(); as s) {
   <div class="toolbar">
-    <a mat-stroked-button [routerLink]="['/worksheets', s.id]">
+    <a class="back-btn" mat-stroked-button [routerLink]="['/worksheets', s.id]">
       <mat-icon>arrow_back</mat-icon> Back to sheet
     </a>
     <button mat-flat-button type="button" (click)="print()">
@@ -53,11 +53,11 @@
         <th>Name</th>
         <td colspan="3">{{ ctx.clientName(s.clientId) }}</td>
         <th>Organisation type</th>
-        <td>{{ client()?.organisationTypeLabel }}</td>
+        <td>{{ client()?.organisationTypeLabel || 'Individual' }}</td>
       </tr>
       <tr>
         <th>Address</th>
-        <td colspan="3">{{ client()?.address }}</td>
+        <td colspan="3">{{ client() ? addressLine(client()!) : '' }}</td>
         <th>PAN / GSTIN</th>
         <td>{{ client()?.pan }} {{ client()?.gstin }}</td>
       </tr>
@@ -65,11 +65,11 @@
         <th>Proprietor / partners / directors</th>
         <td colspan="3">
           @for (p of client()?.directors ?? []; track p.id) {
-            <div>{{ p.name }} {{ p.phone }}</div>
+            <div>{{ p.name }} {{ p.mobile }}</div>
           }
         </td>
-        <th>Previous auditor</th>
-        <td>{{ client()?.previousAuditor }}</td>
+        <th></th>
+        <td></td>
       </tr>
       <tr>
         <th>Contacts</th>

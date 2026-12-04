@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { MatCardModule } from '@angular/material/card';
 import { MatCheckboxModule } from '@angular/material/checkbox';
-import { PageHeader } from '../../../shared/components/page-header/page-header';
 import { loadedState } from '../../../shared/utils/loaded';
 import {
   ACTIONS,
@@ -19,10 +18,8 @@ import { OrganizationRepository } from '../domain/organization.repository';
  */
 @Component({
   selector: 'app-roles-page',
-  imports: [MatCardModule, MatCheckboxModule, PageHeader],
+  imports: [MatCardModule, MatCheckboxModule],
   template: `
-    <app-page-header title="Roles & permissions" />
-
     <p class="section-hint">
       Read-only. Roles and what they may do are set up by the system administrator; editing them
       here is coming later.

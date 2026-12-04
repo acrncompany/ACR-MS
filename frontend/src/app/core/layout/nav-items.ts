@@ -3,8 +3,8 @@ export interface NavItem {
   /** Material Symbols (Rounded) ligature name. */
   icon: string;
   route: string;
-  /** Permission needed to see the item ("module.action"). */
-  permission: string;
+  /** Permission(s) needed to see the item ("module.action"); any one is enough. Omitted = everyone. */
+  permission?: string | string[];
   /** Sidebar group heading; groups appear in order of first use. */
   section: string;
 }
@@ -53,24 +53,22 @@ export const NAV_ITEMS: NavItem[] = [
     section: 'Masters',
   },
   {
-    label: 'Organization',
-    icon: 'account_tree',
-    route: '/admin/organization',
-    permission: 'organization.view',
-    section: 'Administration',
-  },
-  {
-    label: 'Users',
+    label: 'Admin',
     icon: 'manage_accounts',
-    route: '/admin/users',
-    permission: 'users.view',
+    route: '/admin',
+    permission: ['organization.view', 'users.view', 'roles.view'],
     section: 'Administration',
   },
   {
-    label: 'Roles & permissions',
-    icon: 'admin_panel_settings',
-    route: '/admin/roles',
-    permission: 'roles.view',
+    label: 'Settings',
+    icon: 'settings',
+    route: '/settings',
     section: 'Administration',
   },
 ];
+
+/** Whether an item is visible to someone with these permissions (UX only). */
+export function canSeeNavItem(item: NavItem, can: (permission: string) => boolean): boolean {
+  if (!item.permission) return true;
+  return [item.permission].flat().some((p) => can(p));
+}

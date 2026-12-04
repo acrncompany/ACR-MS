@@ -7,3 +7,8 @@ export const changePasswordSchema = z.object({
   newPassword: z.string().min(1).max(PASSWORD_MAX_LENGTH),
 });
 export type ChangePasswordDto = z.infer<typeof changePasswordSchema>;
+
+export const confirmPasswordSchema = z.object({
+  password: z.string().min(1).max(PASSWORD_MAX_LENGTH),
+});
+export type ConfirmPasswordDto = z.infer<typeof confirmPasswordSchema>;

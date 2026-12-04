@@ -76,6 +76,11 @@ export const routes: Routes = [
         loadChildren: () => import('./features/admin/admin.routes').then((m) => m.ADMIN_ROUTES),
       },
       {
+        path: 'settings',
+        loadChildren: () =>
+          import('./features/settings/settings.routes').then((m) => m.SETTINGS_ROUTES),
+      },
+      {
         path: 'masters',
         loadChildren: () =>
           import('./features/masters/masters.routes').then((m) => m.MASTERS_ROUTES),

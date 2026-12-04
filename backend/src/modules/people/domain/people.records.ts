@@ -70,10 +70,6 @@ export interface HrPersonRecord {
   name: string;
   email: string;
   mobNo: string;
-  departmentId: string | null;
-  departmentName: string | null;
-  designationId: string | null;
-  designationName: string | null;
   reportingManagerId: string | null;
   reportingManagerName: string | null;
   /** ISO date (YYYY-MM-DD). */
@@ -157,8 +153,6 @@ export interface NewPerson {
   lastName: string;
   email: string;
   mobNo: string;
-  departmentId: string | null;
-  designationId: string | null;
   reportingManagerId: string | null;
   /** ISO date (YYYY-MM-DD). */
   joinDate: string;

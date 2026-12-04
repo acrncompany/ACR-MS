@@ -6,11 +6,11 @@ import { Page } from '../../../core/http/page';
 import {
   Client,
   ClientInput,
+  ClientType,
   ClientReferenceData,
   CredentialAuditEntry,
   CredentialKey,
   Director,
-  TeamOption,
 } from '../domain/client.models';
 import { ClientQuery, ClientRepository } from '../domain/client.repository';
 
@@ -19,31 +19,34 @@ interface ApiClient {
   id: string;
   clientCode: string;
   branchId: string;
+  clientType: ClientType;
   name: string;
-  address: string;
   city: string | null;
+  district: string | null;
+  pinCode: string | null;
+  state: string | null;
+  country: string | null;
+  landmark: string | null;
   email: string | null;
   phone: string | null;
-  organisationType: string;
-  organisationTypeLabel: string;
+  pan: string;
+  dateOfBirth: string | null;
+  organisationType: string | null;
+  organisationTypeLabel: string | null;
   cinFrn: string | null;
   incorporationDate: string | null;
-  pan: string;
   gstin: string | null;
-  previousAuditor: string | null;
   active: boolean;
   directors: {
     id: string;
     name: string;
-    din: string | null;
-    phone: string | null;
+    designation: string | null;
+    mobile: string | null;
     email: string | null;
-    kycStatus: 'done' | 'pending';
   }[];
   lawKeys: string[];
-  teamIds: string[];
-  team: string[];
   credentialsSet?: CredentialKey[];
+  credentialValues?: Record<CredentialKey, string>;
 }
 
 const text = (value: string | null): string => value ?? '';
@@ -53,19 +56,27 @@ function toClient(c: ApiClient): Client {
   return {
     ...c,
     city: text(c.city),
+    district: text(c.district),
+    pinCode: text(c.pinCode),
+    state: text(c.state),
+    country: text(c.country),
+    landmark: text(c.landmark),
     email: text(c.email),
     phone: text(c.phone),
+    dateOfBirth: text(c.dateOfBirth),
+    organisationType: text(c.organisationType),
+    organisationTypeLabel: text(c.organisationTypeLabel),
     cinFrn: text(c.cinFrn),
     incorporationDate: text(c.incorporationDate),
     gstin: text(c.gstin),
-    previousAuditor: text(c.previousAuditor),
     directors: c.directors.map<Director>((d) => ({
       ...d,
-      din: text(d.din),
-      phone: text(d.phone),
+      designation: text(d.designation),
+      mobile: text(d.mobile),
       email: text(d.email),
     })),
     credentialsSet: c.credentialsSet ?? [],
+    credentialValues: c.credentialValues ?? {},
     // Not stored by the client master: services and recurring work belong to the work sheet module.
     services: [],
     recurring: [],
@@ -73,29 +84,40 @@ function toClient(c: ApiClient): Client {
   };
 }
 
-/** Only the fields the API accepts (it rejects unknown keys such as clientCode or services). */
+/**
+ * Only the fields of the chosen client type (the API rejects unknown keys, and an individual may
+ * not send corporate fields).
+ */
 function toBody(input: ClientInput) {
-  return {
+  const common = {
+    clientType: input.clientType,
     name: input.name,
-    address: input.address,
     city: input.city,
+    district: input.district,
+    pinCode: input.pinCode,
+    state: input.state,
+    country: input.country,
+    landmark: input.landmark,
     email: input.email,
     phone: input.phone,
+    pan: input.pan,
+    lawKeys: input.lawKeys,
+  };
+  if (input.clientType === 'individual') {
+    return { ...common, dateOfBirth: input.dateOfBirth };
+  }
+  return {
+    ...common,
     organisationType: input.organisationType,
     cinFrn: input.cinFrn,
     incorporationDate: input.incorporationDate,
-    pan: input.pan,
     gstin: input.gstin,
-    previousAuditor: input.previousAuditor,
-    directors: input.directors.map(({ name, din, phone, email, kycStatus }) => ({
+    directors: input.directors.map(({ name, designation, mobile, email }) => ({
       name,
-      din,
-      phone,
+      designation,
+      mobile,
       email,
-      kycStatus,
     })),
-    lawKeys: input.lawKeys,
-    teamIds: input.teamIds,
   };
 }
 
@@ -115,6 +137,7 @@ export class ApiClientRepository extends ClientRepository {
     let params = new HttpParams().set('page', query.page).set('pageSize', query.pageSize);
     if (query.q.trim()) params = params.set('q', query.q.trim());
     if (query.active !== null) params = params.set('active', String(query.active));
+    if (query.clientType) params = params.set('clientType', query.clientType);
     return this.http
       .get<Page<ApiClient>>(this.base, { params })
       .pipe(map((p) => ({ ...p, items: p.items.map(toClient) })));
@@ -140,12 +163,6 @@ export class ApiClientRepository extends ClientRepository {
 
   referenceData(): Observable<ClientReferenceData> {
     return this.http.get<ClientReferenceData>(`${this.base}/reference-data`);
-  }
-
-  teamOptions(): Observable<TeamOption[]> {
-    return this.http
-      .get<{ items: TeamOption[] }>(`${this.base}/team-options`)
-      .pipe(map((r) => r.items));
   }
 
   create(input: ClientInput): Observable<Client> {

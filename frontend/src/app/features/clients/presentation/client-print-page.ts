@@ -26,7 +26,7 @@ import { ClientRepository } from '../domain/client.repository';
   template: `
     @if (client(); as c) {
       <div class="toolbar">
-        <a mat-stroked-button [routerLink]="['/masters/clients', c.id]">
+        <a class="back-btn" mat-stroked-button [routerLink]="['/masters/clients', c.id]">
           <mat-icon>arrow_back</mat-icon> Back to client
         </a>
         <button mat-flat-button type="button" (click)="print()">
@@ -52,17 +52,30 @@ import { ClientRepository } from '../domain/client.repository';
             <td colspan="3">{{ c.name }}</td>
           </tr>
           <tr>
-            <th>Organisation type</th>
-            <td>{{ c.organisationTypeLabel }}</td>
-            <th>CIN / FRN</th>
-            <td>{{ c.cinFrn }}</td>
+            <th>Client type</th>
+            <td>{{ c.clientType === 'individual' ? 'Individual' : 'Corporate' }}</td>
+            <th>PAN</th>
+            <td>{{ c.pan }}</td>
           </tr>
-          <tr>
-            <th>Date of incorporation / formation</th>
-            <td>{{ date(c.incorporationDate) }}</td>
-            <th>PAN / GSTIN</th>
-            <td>{{ c.pan }} {{ c.gstin }}</td>
-          </tr>
+          @if (c.clientType === 'corporate') {
+            <tr>
+              <th>Organisation type</th>
+              <td>{{ c.organisationTypeLabel }}</td>
+              <th>CIN / FRN</th>
+              <td>{{ c.cinFrn }}</td>
+            </tr>
+            <tr>
+              <th>Date of incorporation / formation</th>
+              <td>{{ date(c.incorporationDate) }}</td>
+              <th>GSTIN</th>
+              <td>{{ c.gstin }}</td>
+            </tr>
+          } @else {
+            <tr>
+              <th>Date of birth</th>
+              <td colspan="3">{{ date(c.dateOfBirth) }}</td>
+            </tr>
+          }
           <tr>
             <th>Email</th>
             <td>{{ c.email }}</td>
@@ -70,43 +83,49 @@ import { ClientRepository } from '../domain/client.repository';
             <td>{{ c.phone }}</td>
           </tr>
           <tr>
-            <th>Address</th>
-            <td colspan="3">{{ c.address }}{{ c.city ? ', ' + c.city : '' }}</td>
+            <th>City</th>
+            <td colspan="3">{{ c.city || '—' }}</td>
           </tr>
           <tr>
-            <th>Previous auditor</th>
-            <td>{{ c.previousAuditor }}</td>
-            <th>Assigned team</th>
-            <td>{{ c.team.join(', ') }}</td>
+            <th>District</th>
+            <td>{{ c.district || '—' }}</td>
+            <th>PIN</th>
+            <td>{{ c.pinCode || '—' }}</td>
+          </tr>
+          <tr>
+            <th>State</th>
+            <td>{{ c.state || '—' }}</td>
+            <th>Country</th>
+            <td>{{ c.country || '—' }}</td>
+          </tr>
+          <tr>
+            <th>Landmark</th>
+            <td colspan="3">{{ c.landmark || '—' }}</td>
           </tr>
         </table>
 
-        <h2>Directors / partners</h2>
-        <table class="box">
-          <tr>
-            <th>Name</th>
-            <th>DIN</th>
-            <th>Phone</th>
-            <th>Email</th>
-            <th>KYC</th>
-          </tr>
-          @for (d of c.directors; track d.id) {
+        @if (c.clientType === 'corporate') {
+          <h2>Contact details</h2>
+          <table class="box">
             <tr>
-              <td>{{ d.name }}</td>
-              <td>{{ d.din }}</td>
-              <td>{{ d.phone }}</td>
-              <td>{{ d.email }}</td>
-              <td>{{ d.kycStatus === 'done' ? 'Done' : 'Pending' }}</td>
+              <th>Name</th>
+              <th>Designation</th>
+              <th>Mobile</th>
+              <th>Email</th>
             </tr>
-          }
-        </table>
+            @for (d of c.directors; track d.id) {
+              <tr>
+                <td>{{ d.name }}</td>
+                <td>{{ d.designation }}</td>
+                <td>{{ d.mobile }}</td>
+                <td>{{ d.email }}</td>
+              </tr>
+            }
+          </table>
+        }
 
         <h2>Applicable laws</h2>
         <p class="laws">{{ c.lawKeys.join(', ') || 'None selected' }}</p>
-
-        <p class="note">
-          Client portal credentials are held on the client record and are not printed.
-        </p>
       </article>
     } @else if (error(); as message) {
       <p class="missing" role="alert">{{ message }}</p>

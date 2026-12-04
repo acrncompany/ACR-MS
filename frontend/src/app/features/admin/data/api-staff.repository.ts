@@ -54,6 +54,12 @@ export class ApiStaffRepository extends StaffRepository {
     return this.http.post<void>(`${this.base}/${id}/${active ? 'reactivate' : 'deactivate'}`, null);
   }
 
+  resetPassword(id: string, currentPassword: string): Observable<{ temporaryPassword: string }> {
+    return this.http.post<{ temporaryPassword: string }>(`${this.base}/${id}/reset-password`, {
+      currentPassword,
+    });
+  }
+
   delete(id: string): Observable<void> {
     return this.http.delete<void>(`${this.base}/${id}`);
   }

@@ -14,6 +14,7 @@ import {
   ListCreatablePositionsUseCase,
   ListStaffUseCase,
   PeekStaffCodeUseCase,
+  ResetStaffPasswordUseCase,
   SetStaffActiveUseCase,
   StaffScope,
   UpdateStaffUseCase,
@@ -35,6 +36,7 @@ import { StaffController } from './presentation/staff.controller.js';
     UpdateStaffUseCase,
     SetStaffActiveUseCase,
     DeleteStaffUseCase,
+    ResetStaffPasswordUseCase,
   ],
 })
 export class StaffModule {}

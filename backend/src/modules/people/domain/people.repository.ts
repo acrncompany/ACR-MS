@@ -36,9 +36,9 @@ export abstract class PeopleRepository {
 
   /** Reference checks for the use cases: the row must exist, be active and not deleted. */
   abstract activeDepartmentExists(id: string): Promise<boolean>;
-  /** The department of an active designation, or null when there is no such designation. */
-  abstract activeDesignationDepartment(id: string): Promise<{ departmentId: string } | null>;
   abstract activeEmployeeExists(id: string): Promise<boolean>;
+  /** Ids of ACTIVE employees by code (upper case), for the bulk import's reporting manager. */
+  abstract activeEmployeeIdsByCode(codes: string[]): Promise<Map<string, string>>;
 
   /** Each create issues the code and inserts the row and the audit row in ONE transaction. */
   abstract createDepartment(

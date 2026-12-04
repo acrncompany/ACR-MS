@@ -10,10 +10,36 @@ app-page-header {
   margin-bottom: 0.6rem;
 }
 
+// With a page title the summary cards sit above the toolbar; without one (list tabs) the cards
+// are on the left and search, filters and buttons on the right, in one line.
+.top {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+
+  &--inline {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    margin-bottom: 0.6rem;
+
+    .summary,
+    .toolbar {
+      margin-bottom: 0;
+    }
+
+    .toolbar {
+      margin-left: auto;
+    }
+  }
+}
+
 .summary {
   display: grid;
   flex: none;
-  grid-template-columns: repeat(auto-fill, minmax(11rem, 14rem));
+  grid-template-columns: repeat(auto-fill, 8.5rem);
   gap: 0.5rem;
   margin-bottom: 0.6rem;
 }

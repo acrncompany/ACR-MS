@@ -5,9 +5,11 @@ import {
   inject,
   Injector,
   isDevMode,
+  signal,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
+import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ColDef } from 'ag-grid-community';
@@ -22,29 +24,29 @@ import {
   DepartmentInput,
   DesignationEntry,
   DesignationInput,
+  MAX_DOCUMENT_BYTES,
   PERSON_LABELS,
   PersonEntry,
   PersonKind,
 } from '../domain/people-directory.models';
 import { PeopleDirectoryRepository } from '../domain/people-directory.repository';
+import { ImportResultDialog } from './import-result-dialog';
 import { PagedList } from './paged-list';
 import { DepartmentDialog, DesignationDialog } from './people-dialogs';
 
 const NEW_BUTTON_STYLES = `
   .new-item {
     --mat-button-filled-container-shape: 0;
-    --mat-button-filled-container-height: 44px;
     --mat-button-filled-horizontal-padding: 12px;
     --mat-button-filled-container-color: var(--brand-deep);
     --mat-button-filled-label-text-color: #ffffff;
-    --mat-button-filled-label-text-size: 13px;
   }
 `;
 
 /** Employees or Articles (route data `kind`): the same list, columns and "new" page. */
 @Component({
   selector: 'app-people-person-list-page',
-  imports: [DataPage, MatButtonModule],
+  imports: [DataPage, MatButtonModule, MatIconModule],
   template: `
     <app-data-page
       searchPlaceholder="Code, name, email"
@@ -64,8 +66,26 @@ const NEW_BUTTON_STYLES = `
     >
       <ng-container actions>
         @if (canCreate) {
+          <button mat-stroked-button type="button" (click)="downloadTemplate()">
+            <mat-icon>download</mat-icon> Template
+          </button>
+          <button
+            mat-stroked-button
+            type="button"
+            [disabled]="importing()"
+            (click)="fileInput.click()"
+          >
+            <mat-icon>upload_file</mat-icon> {{ importing() ? 'Importing…' : 'Import Excel' }}
+          </button>
+          <input
+            #fileInput
+            type="file"
+            hidden
+            accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            (change)="onFile($event)"
+          />
           <button mat-flat-button type="button" class="new-item" (click)="add()">
-            New {{ labels.singular }}
+            <mat-icon>add</mat-icon> New
           </button>
         }
       </ng-container>
@@ -75,6 +95,8 @@ const NEW_BUTTON_STYLES = `
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PeoplePersonListPage {
+  protected readonly importing = signal(false);
+
   private readonly repo = inject(PeopleDirectoryRepository);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -94,18 +116,6 @@ export class PeoplePersonListPage {
     { ...textColumn<PersonEntry>('name', 'Name', 2), minWidth: 160, sortable: false },
     { ...textColumn<PersonEntry>('email', 'Email', 2), minWidth: 180, sortable: false },
     { ...textColumn<PersonEntry>('mobNo', 'Mob No.'), sortable: false },
-    {
-      ...textColumn<PersonEntry>('designationName', 'Designation', 2),
-      minWidth: 150,
-      sortable: false,
-      valueFormatter: (p) => p.value || '—',
-    },
-    {
-      ...textColumn<PersonEntry>('departmentName', 'Department', 2),
-      minWidth: 150,
-      sortable: false,
-      valueFormatter: (p) => p.value || '—',
-    },
     {
       ...textColumn<PersonEntry>('reportingManagerName', 'Reports to', 2),
       minWidth: 150,
@@ -173,6 +183,47 @@ export class PeoplePersonListPage {
 
   protected open(row: PersonEntry): void {
     void this.router.navigate([this.base, row.id]);
+  }
+
+  protected downloadTemplate(): void {
+    this.repo.importTemplate(this.kind).subscribe({
+      next: (blob) => {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `${this.kind === 'employee' ? 'employees' : 'articles'}-import-template.xlsx`;
+        link.click();
+        URL.revokeObjectURL(url);
+      },
+      error: (e: unknown) => this.snackBar.open(toApiError(e).message, 'OK', { duration: 6000 }),
+    });
+  }
+
+  protected onFile(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    if (!file.name.toLowerCase().endsWith('.xlsx')) {
+      this.snackBar.open('Choose an Excel (.xlsx) file', 'OK', { duration: 4000 });
+      return;
+    }
+    if (file.size > MAX_DOCUMENT_BYTES) {
+      this.snackBar.open('The file is larger than 2 MB', 'OK', { duration: 4000 });
+      return;
+    }
+    this.importing.set(true);
+    this.repo.importPeople(this.kind, file).subscribe({
+      next: (result) => {
+        this.importing.set(false);
+        this.list.reload();
+        this.dialog.open(ImportResultDialog, { data: result, width: '560px' });
+      },
+      error: (e: unknown) => {
+        this.importing.set(false);
+        this.snackBar.open(toApiError(e).message, 'OK', { duration: 6000 });
+      },
+    });
   }
 }
 

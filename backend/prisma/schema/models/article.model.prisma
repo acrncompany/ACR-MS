@@ -9,8 +9,6 @@ model Article {
   lastName                 String         @default("")
   email                    String         @default("")
   mobNo                    String         @default("")
-  departmentId             String?        @db.Uuid
-  designationId            String?        @db.Uuid
   dateOfJoining            DateTime       @db.Date
   active                   Boolean        @default(true)
   dateOfBirth              DateTime?      @db.Date
@@ -50,16 +48,12 @@ model Article {
   deletedAt                DateTime?      @db.Timestamptz(3)
 
   tenant              Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  department          Department?      @relation(fields: [tenantId, departmentId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
-  designation         Designation?     @relation(fields: [tenantId, designationId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
   reportingManager    Employee?        @relation("ArticleReporting", fields: [tenantId, reportingManagerId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
   additionalDocuments PersonDocument[] @relation("ArticleDocuments")
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])
   @@index([tenantId])
-  @@index([tenantId, departmentId])
-  @@index([tenantId, designationId])
   @@index([tenantId, reportingManagerId])
   @@map("articles")
 }

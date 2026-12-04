@@ -88,7 +88,7 @@
       </div>
       <div>
         <dt>Organisation type</dt>
-        <dd>{{ c.organisationTypeLabel }}</dd>
+        <dd>{{ c.organisationTypeLabel || 'Individual' }}</dd>
       </div>
       <div>
         <dt>PAN</dt>
@@ -98,34 +98,21 @@
         <dt>GSTIN</dt>
         <dd>{{ c.gstin || '—' }}</dd>
       </div>
-      <div>
-        <dt>Previous auditor</dt>
-        <dd>{{ c.previousAuditor || '—' }}</dd>
-      </div>
       <div class="wide">
         <dt>Address</dt>
-        <dd>{{ c.address }}, {{ c.city }}</dd>
+        <dd>{{ addressLine(c) || '—' }}</dd>
       </div>
       <div class="wide">
         <dt>Proprietor / partners / directors</dt>
         <dd>
           @for (p of c.directors; track p.id) {
-            <span class="person">{{ p.name }} · {{ p.phone }}</span>
+            <span class="person">{{ p.name }} · {{ p.mobile }}</span>
           }
         </dd>
       </div>
     </dl>
   }
 </mat-card>
-
-@if (client(); as c) {
-  <app-credentials-card
-    [clientId]="c.id"
-    [credentialsSet]="c.credentialsSet"
-    [worksheetId]="s.id"
-    (revealedField)="credentialRevealed.emit($event)"
-  />
-}
 
 <!-- Work -->
 <mat-card appearance="outlined" class="card" [class.card--active]="active('work')">

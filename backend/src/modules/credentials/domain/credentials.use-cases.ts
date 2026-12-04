@@ -32,6 +32,11 @@ export class ListCredentialFieldsUseCase {
   execute(clientId: string): Promise<CredentialField[]> {
     return this.credentials.listFields(clientId);
   }
+
+  /** The user IDs (plain text, by field). Passwords never appear here. */
+  values(clientId: string): Promise<Record<string, string>> {
+    return this.credentials.listPlainValues(clientId);
+  }
 }
 
 /** Write-only: a stored value can be replaced or cleared, never read back through this path. */

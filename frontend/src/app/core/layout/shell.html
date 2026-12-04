@@ -114,5 +114,11 @@
       }
       <router-outlet />
     </main>
+    <footer class="footer">
+      <span>© {{ year }} <strong>{{ branding.productName }}</strong>. All rights reserved.</span>
+      <span class="footer__sep">·</span>
+      <span class="footer__tagline">{{ branding.tagline }}</span>
+    </footer>
+    <app-body-loader />
   </mat-sidenav-content>
 </mat-sidenav-container>

@@ -93,7 +93,6 @@ afterAll(async () => {
 describe('HR directory', () => {
   let departmentId: string;
   let otherDepartmentId: string;
-  let designationId: string;
 
   it('requires hr.view / hr.create', async () => {
     expect((await api('get', '/hr/departments', plain)).status).toBe(403);
@@ -151,7 +150,6 @@ describe('HR directory', () => {
     expect(ok.status).toBe(201);
     expect(ok.body.code).toMatch(/^DSG-\d{4}$/);
     expect(ok.body.departmentName).toBe('Finance');
-    designationId = ok.body.id;
     // Inactive department, unknown department, missing department.
     expect(
       (await api('post', '/hr/designations', board, { name: 'A', departmentId: otherDepartmentId }))
@@ -172,13 +170,12 @@ describe('HR directory', () => {
     ).toBe(409);
   });
 
-  it('creates employees; the department follows the designation', async () => {
+  it('creates employees', async () => {
     const res = await api('post', '/hr/employees', board, {
       firstName: 'Asha',
       lastName: 'Verma',
       email: 'Asha@Example.com',
       mobNo: '9847012345',
-      designationId,
       joinDate: '2026-04-01',
     });
     expect(res.status).toBe(201);
@@ -187,8 +184,6 @@ describe('HR directory', () => {
     expect(res.body.lastName).toBe('Verma');
     expect(res.body.name).toBe('Asha Verma');
     expect(res.body.email).toBe('asha@example.com');
-    expect(res.body.departmentId).toBe(departmentId);
-    expect(res.body.designationName).toBe('Accountant');
     expect(res.body.joinDate).toBe('2026-04-01');
     const bare = await api('post', '/hr/employees', board, {
       firstName: 'No Links',
@@ -197,20 +192,9 @@ describe('HR directory', () => {
     expect(bare.status).toBe(201);
     expect(bare.body.lastName).toBe('');
     expect(bare.body.name).toBe('No Links');
-    expect(bare.body.departmentId).toBeNull();
-    expect(bare.body.designationId).toBeNull();
   });
 
-  it('rejects an employee whose designation is in another department or has a bad date', async () => {
-    const dept2 = await api('post', '/hr/departments', board, { name: 'Payroll' });
-    const mismatch = await api('post', '/hr/employees', board, {
-      firstName: 'Mismatch',
-      departmentId: dept2.body.id,
-      designationId,
-      joinDate: '2026-04-01',
-    });
-    expect(mismatch.status).toBe(400);
-    expect(mismatch.body.code ?? mismatch.body.error?.code).toBe('DESIGNATION_DEPARTMENT_MISMATCH');
+  it('rejects an employee with a bad date', async () => {
     expect(
       (await api('post', '/hr/employees', board, { firstName: 'D', joinDate: '01/04/2026' })).status,
     ).toBe(400);

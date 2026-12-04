@@ -1,11 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatIconModule } from '@angular/material/icon';
 import { formatDateTime } from '../../../shared/utils/date';
-import { Client } from '../../clients/domain/client.models';
-import { CredentialsCard } from '../../clients/presentation/credentials-card';
+import { Client, clientAddressLine } from '../../clients/domain/client.models';
 import { Stamp, WorkSheet, WorkType } from '../domain/worksheet.models';
 import { SectionKey, WorkflowConfig } from '../domain/workflow.models';
 import { WsNumber, WsOption, WsSelect, WsText } from './ws-fields';
@@ -18,7 +17,6 @@ import { WsNumber, WsOption, WsSelect, WsText } from './ws-fields';
 @Component({
   selector: 'app-worksheet-form',
   imports: [
-    CredentialsCard,
     MatButtonModule,
     MatCardModule,
     MatCheckboxModule,
@@ -40,8 +38,6 @@ export class WorksheetForm {
   readonly workflow = input.required<WorkflowConfig>();
   readonly locale = input.required<string>();
   readonly names = input.required<(id: string | null) => string>();
-  /** Emits the credential field label after a reveal (the sheet logs it in its history). */
-  readonly credentialRevealed = output<string>();
 
   protected readonly clientOptions = computed<WsOption[]>(() =>
     this.clients()
@@ -52,6 +48,7 @@ export class WorksheetForm {
   protected readonly typeOptions = computed<WsOption[]>(() =>
     this.workTypes().map((t) => ({ value: t.key, label: t.label })),
   );
+  protected readonly addressLine = clientAddressLine;
   protected readonly client = computed(() =>
     this.clients().find((c) => c.id === this.draft().clientId),
   );

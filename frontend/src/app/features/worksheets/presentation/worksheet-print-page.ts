@@ -5,6 +5,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { AppConfigService } from '../../../core/config/app-config.service';
 import { formatDate, formatDateTime } from '../../../shared/utils/date';
 import { formatMoney } from '../../../shared/utils/money';
+import { clientAddressLine } from '../../clients/domain/client.models';
 import { Stamp } from '../domain/worksheet.models';
 import { WorksheetRepository } from '../domain/worksheet.repository';
 import { WorksheetContext } from './worksheet.context';
@@ -28,6 +29,7 @@ export class WorksheetPrintPage {
   private readonly cfg = inject(AppConfigService).config;
 
   protected readonly sheet = computed(() => this.repo.sheets().find((s) => s.id === this.id()));
+  protected readonly addressLine = clientAddressLine;
   protected readonly client = computed(() =>
     this.ctx.clients().find((c) => c.id === this.sheet()?.clientId),
   );

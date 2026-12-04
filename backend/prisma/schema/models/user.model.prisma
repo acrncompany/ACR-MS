@@ -36,7 +36,6 @@ model User {
   roles        UserRole[]
   sessions     Session[]
   auditLogs    AuditLog[]
-  clientTeams  ClientTeamMember[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, employeeCode])

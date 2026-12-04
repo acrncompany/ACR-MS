@@ -1,4 +1,5 @@
 import { Observable } from 'rxjs';
+import { ImportResult } from '../../hr/domain/people-directory.models';
 import { Page, PageQuery } from '../../../core/http/page';
 import { WorkEntry, WorkInput } from './work.models';
 
@@ -11,4 +12,8 @@ export abstract class WorkRepository {
   abstract create(input: WorkInput): Observable<WorkEntry>;
   /** Renames only: the code is permanent. */
   abstract update(id: string, input: WorkInput): Observable<WorkEntry>;
+  /** The Excel template (a Name column). */
+  abstract importTemplate(): Observable<Blob>;
+  /** Saves every valid row of an Excel file; refused rows come back with a reason. */
+  abstract importFile(file: File): Observable<ImportResult>;
 }

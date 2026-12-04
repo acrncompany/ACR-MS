@@ -59,10 +59,6 @@ const PERSON_SELECT = {
   mobNo: true,
   dateOfJoining: true,
   active: true,
-  departmentId: true,
-  department: { select: { name: true } },
-  designationId: true,
-  designation: { select: { name: true } },
   reportingManagerId: true,
   reportingManager: { select: { firstName: true, lastName: true } },
   dateOfBirth: true,
@@ -119,10 +115,6 @@ type PersonRow = {
   mobNo: string;
   dateOfJoining: Date;
   active: boolean;
-  departmentId: string | null;
-  department: { name: string } | null;
-  designationId: string | null;
-  designation: { name: string } | null;
   reportingManagerId: string | null;
   reportingManager: { firstName: string; lastName: string } | null;
   dateOfBirth: Date | null;
@@ -190,10 +182,6 @@ const toPerson = (r: PersonRow): HrPersonRecord => ({
   name: fullName(r),
   email: r.email,
   mobNo: r.mobNo,
-  departmentId: r.departmentId,
-  departmentName: r.department?.name ?? null,
-  designationId: r.designationId,
-  designationName: r.designation?.name ?? null,
   reportingManagerId: r.reportingManagerId,
   reportingManagerName: r.reportingManager ? fullName(r.reportingManager) : null,
   joinDate: isoDate(r.dateOfJoining),
@@ -258,8 +246,6 @@ const personFields = (input: NewPerson) => ({
   lastName: input.lastName,
   email: input.email,
   mobNo: input.mobNo,
-  departmentId: input.departmentId,
-  designationId: input.designationId,
   reportingManagerId: input.reportingManagerId,
   dateOfJoining: dateOrNull(input.joinDate),
   dateOfBirth: dateOrNull(input.dateOfBirth),
@@ -432,11 +418,13 @@ export class PrismaPeopleRepository extends PeopleRepository {
     return row !== null;
   }
 
-  async activeDesignationDepartment(id: string): Promise<{ departmentId: string } | null> {
-    return this.prisma.client.designation.findFirst({
-      where: { id, deletedAt: null, active: true },
-      select: { departmentId: true },
+  async activeEmployeeIdsByCode(codes: string[]): Promise<Map<string, string>> {
+    if (codes.length === 0) return new Map();
+    const rows = await this.prisma.client.employee.findMany({
+      where: { deletedAt: null, active: true, code: { in: codes } },
+      select: { id: true, code: true },
     });
+    return new Map(rows.map((r) => [r.code.toUpperCase(), r.id]));
   }
 
   // ---------------------------------------------------------------- creates
@@ -535,7 +523,7 @@ export class PrismaPeopleRepository extends PeopleRepository {
     } catch (error) {
       return mapIntegrityError(error, {
         unique: 'A record with these details already exists',
-        reference: 'Unknown department, designation or reporting manager',
+        reference: 'Unknown reporting manager',
       });
     }
   }
@@ -590,7 +578,7 @@ export class PrismaPeopleRepository extends PeopleRepository {
     } catch (error) {
       return mapIntegrityError(error, {
         unique: 'A record with these details already exists',
-        reference: 'Unknown department, designation or reporting manager',
+        reference: 'Unknown reporting manager',
       });
     }
   }

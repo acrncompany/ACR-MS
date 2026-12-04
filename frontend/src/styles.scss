@@ -66,6 +66,7 @@ html {
   --mat-sys-outline: light-dark(#8a9791, #6f8179);
 
   // Brand colours, kept as plain vars so charts and gradients can read them.
+  --loader-green: light-dark(#1f9d55, #34c06e);
   --brand-deep: light-dark(#06482b, #0d5a37);
   --brand-header: light-dark(#06472b, #1a2a22);
   --accent: light-dark(#12b564, #3fd488);
@@ -98,6 +99,7 @@ html {
   --sidebar-accent: light-dark(#12b564, #3fd488);
 
   // Status / KPI tones.
+  --client-individual: light-dark(#1d5fd6, #7fb0f5);
   --tone-info-bg: light-dark(#dbeaf8, #1d3550);
   --tone-info-fg: light-dark(#154a7a, #b6d6f5);
   --tone-warn-bg: light-dark(#fbeccb, #4a3c12);
@@ -126,7 +128,7 @@ body {
 mat-card.mat-mdc-card {
   --mat-card-outlined-container-color: transparent;
   --mat-card-outlined-outline-color: var(--mat-sys-outline-variant);
-  --mat-card-outlined-container-shape: 20px;
+  --mat-card-outlined-container-shape: 0;
   --mat-card-outlined-outline-width: 1px;
   background: var(--card-gradient);
   box-shadow: var(--card-shadow);
@@ -168,12 +170,12 @@ mat-card.mat-mdc-card {
   }
 }
 
-// AG Grid follows the Material tokens; the header row is light yellow (#fff3b0) with black text.
+// AG Grid follows the Material tokens; the header row is light mint (#E1F5EE) with black text.
 .app-grid {
   width: 100%;
   --ag-background-color: var(--mat-sys-surface-container-lowest);
   --ag-foreground-color: var(--mat-sys-on-surface);
-  --ag-header-background-color: #fff3b0;
+  --ag-header-background-color: #e1f5ee;
   --ag-header-text-color: #000000;
   --ag-selected-row-background-color: var(--mat-sys-primary-container);
   --ag-border-color: var(--mat-sys-outline-variant);
@@ -183,29 +185,9 @@ mat-card.mat-mdc-card {
   --ag-header-column-resize-handle-color: rgb(0 0 0 / 20%);
 }
 
-// Listings whose rows open a page: pointer cursor and a small zoom on hover. `scale` is its own
-// property, so it does not fight the row's `transform` that AG Grid uses to position it.
+// Listings whose rows open a page: pointer cursor; the hover colour comes from `--ag-row-hover-color`.
 .app-grid--clickable .ag-row {
   cursor: pointer;
-  transition:
-    scale 120ms ease,
-    box-shadow 120ms ease;
-
-  &:hover {
-    z-index: 2;
-    scale: 1.01;
-    box-shadow: 0 2px 8px rgb(0 0 0 / 15%);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .app-grid--clickable .ag-row {
-    transition: none;
-
-    &:hover {
-      scale: none;
-    }
-  }
 }
 
 // Compact filter bars: small pills with a chevron (<app-filter-select>, <app-filter-search>).
@@ -259,6 +241,7 @@ mat-card.mat-mdc-card {
   &--search {
     width: min(16rem, 100%);
     padding: 0 0.6rem;
+    border-radius: 0;
     cursor: text;
 
     input {
@@ -280,6 +263,18 @@ mat-card.mat-mdc-card {
 }
 
 // Approve / Reject buttons rendered inside grid cells.
+// Client type in the clients list: individual is blue, corporate brown.
+.type-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--mat-sys-tertiary);
+
+  &--individual {
+    color: var(--client-individual);
+  }
+}
+
 .grid-actions {
   display: inline-flex;
   gap: 0.4rem;
@@ -433,9 +428,6 @@ mat-card.mat-mdc-card {
   --mat-button-filled-container-shape: 0;
   --mat-button-outlined-container-shape: 0;
   --mat-button-protected-container-shape: 0;
-  --mat-button-text-container-height: 32px;
-  --mat-button-filled-container-height: 32px;
-  --mat-button-outlined-container-height: 32px;
 
   .mat-mdc-button-base {
     border-radius: 0;
@@ -449,6 +441,14 @@ mat-card.mat-mdc-card {
   --mat-button-outlined-container-shape: 12px;
 }
 
+// Listing pages: the action buttons (Template, Import Excel, New) are square.
+app-data-page .mat-mdc-button-base {
+  --mat-button-filled-container-shape: 0;
+  --mat-button-outlined-container-shape: 0;
+  --mat-button-text-container-shape: 0;
+  border-radius: 0;
+}
+
 // A routed list page (one that shows an <app-data-page>) fills the shell's content area, so its
 // grid gets the free height (the page itself never scrolls; only the grid does).
 .content > router-outlet + *:has(app-data-page) {
@@ -456,4 +456,66 @@ mat-card.mat-mdc-card {
   flex: 1 1 0;
   flex-direction: column;
   min-height: 0;
+}
+
+// ONE size for every text/filled/outlined button on every page (New, Cancel, Save, Edit, dialogs...).
+.mat-mdc-button,
+.mat-mdc-unelevated-button,
+.mat-mdc-outlined-button,
+.mat-mdc-raised-button {
+  --mat-button-filled-container-height: 34px;
+  --mat-button-outlined-container-height: 34px;
+  --mat-button-text-container-height: 34px;
+  --mat-button-protected-container-height: 34px;
+  --mat-button-filled-label-text-size: 0.8125rem;
+  --mat-button-outlined-label-text-size: 0.8125rem;
+  --mat-button-text-label-text-size: 0.8125rem;
+  --mat-button-protected-label-text-size: 0.8125rem;
+  height: 34px;
+  font-size: 0.8125rem;
+  .mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
+}
+
+// Back buttons (arrow_back): square corners, including the hover / focus / ripple layers.
+.back-btn.mat-mdc-button-base {
+  --mat-button-filled-container-shape: 0;
+  --mat-button-outlined-container-shape: 0;
+  --mat-button-text-container-shape: 0;
+  --mat-icon-button-container-shape: 0;
+  --mat-icon-button-state-layer-shape: 0;
+  border-radius: 0;
+
+  .mat-mdc-button-persistent-ripple,
+  .mat-mdc-button-persistent-ripple::before,
+  .mat-mdc-button-ripple,
+  .mat-ripple-element,
+  .mat-focus-indicator::before {
+    border-radius: 0;
+  }
+}
+
+// Space between an outlined field's border and its text (Material drops it when the corner radius is 0).
+// Fields with a prefix / suffix icon keep Material's own spacing on that side.
+.mat-mdc-form-field:not(.mat-mdc-form-field-has-icon-prefix)
+  .mat-mdc-text-field-wrapper.mdc-text-field--outlined {
+  padding-left: 12px;
+}
+.mat-mdc-form-field:not(.mat-mdc-form-field-has-icon-suffix)
+  .mat-mdc-text-field-wrapper.mdc-text-field--outlined {
+  padding-right: 12px;
+}
+
+// Square corners: autocomplete / select dropdown panels and outlined form fields.
+:root {
+  --mat-autocomplete-container-shape: 0;
+  --mat-select-container-shape: 0;
+  --mat-form-field-outlined-container-shape: 0;
+  --mat-menu-container-shape: 0;
+  --mat-card-elevated-container-shape: 0;
+  --mat-card-outlined-container-shape: 0;
+  --mat-card-filled-container-shape: 0;
 }

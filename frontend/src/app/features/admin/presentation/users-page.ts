@@ -52,7 +52,6 @@ interface UserRow {
   imports: [DataPage, FilterSelect, MatButtonModule, MatIconModule],
   template: `
     <app-data-page
-      title="Users"
       searchPlaceholder="Name, code, email"
       [summary]="summary()"
       [columns]="columns()"

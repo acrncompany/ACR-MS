@@ -16,6 +16,7 @@ import { PrismaSessionRepository } from './data/prisma-session.repository.js';
 import { ScryptPasswordHasher } from './data/scrypt-password-hasher.js';
 import {
   ChangePasswordUseCase,
+  ConfirmOwnPasswordUseCase,
   PrepareNewPasswordUseCase,
   RevokeUserSessionsUseCase,
   VerifyUserPasswordUseCase,
@@ -94,6 +95,7 @@ const kindOf = (context: ExecutionContext): string | undefined =>
     LogoutAllUseCase,
     MeUseCase,
     ChangePasswordUseCase,
+    ConfirmOwnPasswordUseCase,
     PrepareNewPasswordUseCase,
     RevokeUserSessionsUseCase,
     VerifyUserPasswordUseCase,

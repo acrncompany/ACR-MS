@@ -1,5 +1,6 @@
 $sidebar-width: 14.5rem;
 $sidebar-rail: 4.75rem;
+$footer-height: 2.5rem;
 
 .shell {
   min-height: 100dvh;
@@ -212,10 +213,38 @@ $sidebar-rail: 4.75rem;
   flex-direction: column;
   box-sizing: border-box;
   max-width: 90rem;
-  height: calc(100dvh - 3.25rem);
+  height: calc(100dvh - 3.25rem - $footer-height);
   margin: 0 auto;
   padding: 0 1.5rem 1rem;
   overflow-y: auto;
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  height: $footer-height;
+  background: color-mix(in srgb, var(--mat-sys-primary) 6%, transparent);
+  border-top: 1px solid color-mix(in srgb, var(--mat-sys-outline-variant) 60%, transparent);
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-medium);
+
+  strong {
+    color: var(--mat-sys-on-surface);
+    font-weight: 600;
+  }
+
+  &__sep {
+    opacity: 0.5;
+  }
+}
+
+@media (max-width: 900px) {
+  .footer__tagline,
+  .footer__sep {
+    display: none;
+  }
 }
 
 @media (max-width: 900px) {

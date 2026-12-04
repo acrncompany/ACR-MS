@@ -1,6 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, Injector, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
+import { MatIconModule } from '@angular/material/icon';
+import { MAX_DOCUMENT_BYTES } from '../../hr/domain/people-directory.models';
+import { ImportResultDialog } from '../../hr/presentation/import-result-dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ColDef } from 'ag-grid-community';
 import { SessionService } from '../../../core/auth/session.service';
@@ -17,7 +20,7 @@ import { OrganisationTypeDialog } from './organisation-type-dialog';
  */
 @Component({
   selector: 'app-organisation-types-page',
-  imports: [DataPage, MatButtonModule],
+  imports: [DataPage, MatButtonModule, MatIconModule],
   template: `
     <app-data-page
       searchPlaceholder="Code, name"
@@ -25,6 +28,7 @@ import { OrganisationTypeDialog } from './organisation-type-dialog';
       [columns]="columns"
       [rows]="rows()"
       [serverSide]="true"
+      [showEmptyMessage]="false"
       [total]="total()"
       [page]="page()"
       [pageSize]="pageSize()"
@@ -34,8 +38,26 @@ import { OrganisationTypeDialog } from './organisation-type-dialog';
     >
       <ng-container actions>
         @if (canCreate) {
+          <button mat-stroked-button type="button" (click)="downloadTemplate()">
+            <mat-icon>download</mat-icon> Template
+          </button>
+          <button
+            mat-stroked-button
+            type="button"
+            [disabled]="importing()"
+            (click)="fileInput.click()"
+          >
+            <mat-icon>upload_file</mat-icon> {{ importing() ? 'Importing…' : 'Import Excel' }}
+          </button>
+          <input
+            #fileInput
+            type="file"
+            hidden
+            accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            (change)="onFile($event)"
+          />
           <button mat-flat-button type="button" class="new-item" (click)="add()">
-            <span class="label">New organisation<br />type</span>
+            <mat-icon>add</mat-icon> New
           </button>
         }
       </ng-container>
@@ -44,11 +66,9 @@ import { OrganisationTypeDialog } from './organisation-type-dialog';
   styles: `
     .new-item {
       --mat-button-filled-container-shape: 0;
-      --mat-button-filled-container-height: 44px;
       --mat-button-filled-horizontal-padding: 12px;
       --mat-button-filled-container-color: var(--brand-deep);
       --mat-button-filled-label-text-color: #ffffff;
-      --mat-button-filled-label-text-size: 13px;
     }
     .label {
       display: inline-block;
@@ -74,6 +94,7 @@ export class OrganisationTypesPage {
   protected readonly pageSize = signal(25);
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
+  protected readonly importing = signal(false);
   private search = '';
 
   constructor() {
@@ -128,6 +149,47 @@ export class OrganisationTypesPage {
     });
   }
 
+  protected downloadTemplate(): void {
+    this.repo.importTemplate().subscribe({
+      next: (blob) => {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'organisation-types-import-template.xlsx';
+        link.click();
+        URL.revokeObjectURL(url);
+      },
+      error: (e: unknown) => this.snackBar.open(toApiError(e).message, 'OK', { duration: 6000 }),
+    });
+  }
+
+  protected onFile(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    if (!file.name.toLowerCase().endsWith('.xlsx')) {
+      this.snackBar.open('Choose an Excel (.xlsx) file', 'OK', { duration: 4000 });
+      return;
+    }
+    if (file.size > MAX_DOCUMENT_BYTES) {
+      this.snackBar.open('The file is larger than 2 MB', 'OK', { duration: 4000 });
+      return;
+    }
+    this.importing.set(true);
+    this.repo.importFile(file).subscribe({
+      next: (result) => {
+        this.importing.set(false);
+        this.load();
+        this.dialog.open(ImportResultDialog, { data: result, width: '560px' });
+      },
+      error: (e: unknown) => {
+        this.importing.set(false);
+        this.snackBar.open(toApiError(e).message, 'OK', { duration: 6000 });
+      },
+    });
+  }
+
   private load(): void {
     this.loading.set(true);
     this.error.set(null);
@@ -161,7 +223,7 @@ export class OrganisationTypesPage {
     ...(this.canEdit
       ? [
           iconActionsColumn<OrganisationTypeEntry>([
-            { icon: 'edit', title: 'Edit', run: (row) => this.edit(row) },
+            { icon: 'edit', emoji: '✏️', title: 'Edit', run: (row) => this.edit(row) },
           ]),
         ]
       : []),

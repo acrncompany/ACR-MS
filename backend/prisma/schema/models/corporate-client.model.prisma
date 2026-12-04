@@ -1,0 +1,25 @@
+/// Details only a CORPORATE client has (company, LLP, firm, trust...). One row per client.
+model CorporateClient {
+  id                 String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId           String    @db.Uuid
+  clientId           String    @db.Uuid
+  organisationTypeId String    @db.Uuid
+  gstin              String?
+  /// Company Identification Number, LLPIN or ICAI Firm Registration Number.
+  cinFrn             String?
+  incorporationDate  DateTime? @db.Date
+  createdAt          DateTime  @default(now()) @db.Timestamptz(3)
+  createdBy          String?   @db.Uuid
+  updatedAt          DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedBy          String?   @db.Uuid
+
+  tenant           Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  client           Client           @relation(fields: [tenantId, clientId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  organisationType OrganisationType @relation(fields: [tenantId, organisationTypeId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, clientId])
+  @@index([tenantId])
+  @@index([tenantId, organisationTypeId])
+  @@map("corporate_clients")
+}

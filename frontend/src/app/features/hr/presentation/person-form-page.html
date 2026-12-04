@@ -1,5 +1,5 @@
 <app-page-header [title]="(editing ? 'Edit ' : 'New ') + labels.singular" [badge]="code() ?? ''">
-  <a mat-stroked-button [routerLink]="cancelLink"> <mat-icon>arrow_back</mat-icon> Cancel </a>
+  <a class="back-btn" mat-stroked-button [routerLink]="cancelLink"> <mat-icon>arrow_back</mat-icon> Cancel </a>
   <button mat-flat-button type="submit" form="person-form" [disabled]="saving()">
     <mat-icon>save</mat-icon> Save
   </button>
@@ -53,24 +53,6 @@
         @if (form.controls.joinDate.invalid) {
           <mat-error>Enter a valid date as dd/MM/yyyy</mat-error>
         }
-      </mat-form-field>
-      <mat-form-field appearance="outline">
-        <mat-label>Department</mat-label>
-        <mat-select formControlName="departmentId">
-          <mat-option value="">None</mat-option>
-          @for (d of departments(); track d.id) {
-            <mat-option [value]="d.id">{{ d.name }}</mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
-      <mat-form-field appearance="outline">
-        <mat-label>Designation</mat-label>
-        <mat-select formControlName="designationId">
-          <mat-option value="">None</mat-option>
-          @for (d of designations(); track d.id) {
-            <mat-option [value]="d.id">{{ d.name }}</mat-option>
-          }
-        </mat-select>
       </mat-form-field>
       <mat-form-field appearance="outline">
         <mat-label>Reporting manager</mat-label>

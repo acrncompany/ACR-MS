@@ -22,7 +22,7 @@ import { StaffView, buildStaffView } from './staff-view';
   template: `
     @if (staff(); as s) {
       <div class="toolbar">
-        <a mat-stroked-button routerLink="/admin/users">
+        <a class="back-btn" mat-stroked-button routerLink="/admin/users">
           <mat-icon>arrow_back</mat-icon> Back to users
         </a>
         <button mat-flat-button type="button" (click)="print()">

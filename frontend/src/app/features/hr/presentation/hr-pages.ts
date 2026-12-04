@@ -18,7 +18,7 @@ import { HrRepository } from '../domain/hr.repository';
   selector: 'app-attendance-page',
   imports: [DataPage],
   template: `
-    <app-data-page title="Attendance" [summary]="summary()" [columns]="columns" [rows]="rows()" />
+    <app-data-page [summary]="summary()" [columns]="columns" [rows]="rows()" />
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -66,7 +66,6 @@ export class AttendancePage {
   imports: [DataPage],
   template: `
     <app-data-page
-      title="Leave requests"
       [summary]="summary()"
       [columns]="columns()"
       [rows]="rows()"

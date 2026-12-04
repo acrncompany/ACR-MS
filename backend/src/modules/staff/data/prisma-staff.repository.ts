@@ -259,6 +259,16 @@ export class PrismaStaffRepository extends StaffRepository {
     });
   }
 
+  async setPassword(id: string, passwordHash: string, audit: StaffAuditSpec): Promise<void> {
+    await this.prisma.tx(async (tx) => {
+      await tx.user.updateMany({
+        where: { id, deletedAt: null },
+        data: { passwordHash, mustChangePassword: true, failedLoginCount: 0, lockedUntil: null },
+      });
+      await this.audit.executeIn(tx, { ...audit, entity: 'user', entityId: id });
+    });
+  }
+
   async softDelete(id: string, audit: StaffAuditSpec): Promise<void> {
     await this.prisma.tx(async (tx) => {
       await tx.user.updateMany({

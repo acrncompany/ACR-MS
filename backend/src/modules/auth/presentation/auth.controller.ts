@@ -7,7 +7,7 @@ import type { AuthIdentity } from '../domain/auth.types.js';
 import { LoginUseCase } from '../domain/login.use-case.js';
 import { LogoutAllUseCase, LogoutUseCase } from '../domain/logout.use-cases.js';
 import { MeResult, MeUseCase } from '../domain/me.use-case.js';
-import { ChangePasswordUseCase } from '../domain/password-use-cases.js';
+import { ChangePasswordUseCase, ConfirmOwnPasswordUseCase } from '../domain/password-use-cases.js';
 import { RefreshUseCase } from '../domain/refresh.use-case.js';
 import {
   AllowWhilePasswordChangeRequired,
@@ -17,7 +17,12 @@ import {
   RefreshCookie,
   clientContext,
 } from './auth-http.js';
-import { changePasswordSchema, type ChangePasswordDto } from './change-password.dto.js';
+import {
+  changePasswordSchema,
+  confirmPasswordSchema,
+  type ChangePasswordDto,
+  type ConfirmPasswordDto,
+} from './change-password.dto.js';
 import { CsrfGuard } from './guards.js';
 import { loginSchema, type LoginDto } from './login.dto.js';
 
@@ -38,6 +43,7 @@ export class AuthController {
     private readonly logoutAll: LogoutAllUseCase,
     private readonly me: MeUseCase,
     private readonly changePassword: ChangePasswordUseCase,
+    private readonly confirmPassword: ConfirmOwnPasswordUseCase,
     config: AppConfig,
   ) {
     this.cookie = new RefreshCookie(config);
@@ -114,6 +120,18 @@ export class AuthController {
     @Req() req: Request,
   ): Promise<void> {
     await this.changePassword.execute(auth, body, clientContext(req));
+  }
+
+  /** Re-authentication only (unlocks the Password Manager page); changes nothing. */
+  @AuthThrottle('login')
+  @Post('verify-password')
+  @HttpCode(204)
+  async verifyOwnPassword(
+    @Body(new ZodValidationPipe(confirmPasswordSchema)) body: ConfirmPasswordDto,
+    @CurrentAuth() auth: AuthIdentity,
+    @Req() req: Request,
+  ): Promise<void> {
+    await this.confirmPassword.execute(auth, body.password, clientContext(req));
   }
 
   @AllowWhilePasswordChangeRequired()

@@ -1,7 +1,8 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { AppConfigService } from '../../../core/config/app-config.service';
+import { ImportResult } from '../../hr/domain/people-directory.models';
 import { Page, PageQuery } from '../../../core/http/page';
 import { OrganisationTypeEntry, OrganisationTypeInput } from '../domain/organisation-type.models';
 import { OrganisationTypeRepository } from '../domain/organisation-type.repository';
@@ -31,5 +32,15 @@ export class ApiOrganisationTypeRepository extends OrganisationTypeRepository {
 
   update(id: string, input: OrganisationTypeInput): Observable<OrganisationTypeEntry> {
     return this.http.patch<OrganisationTypeEntry>(`${this.base}/${id}`, { name: input.name });
+  }
+
+  importTemplate(): Observable<Blob> {
+    return this.http.get(`${this.base}/import-template`, { responseType: 'blob' });
+  }
+
+  importFile(file: File): Observable<ImportResult> {
+    return this.http.post<ImportResult>(`${this.base}/import`, file, {
+      headers: new HttpHeaders({ 'Content-Type': 'application/octet-stream' }),
+    });
   }
 }

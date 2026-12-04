@@ -98,8 +98,6 @@ export const createPersonSchema = z
     lastName: z.string().trim().max(100).default(''),
     email: z.union([z.literal(''), z.string().trim().toLowerCase().email().max(200)]).default(''),
     mobNo: z.string().trim().max(20).default(''),
-    departmentId: optionalUuid,
-    designationId: optionalUuid,
     reportingManagerId: optionalUuid,
     joinDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD'),
     dateOfBirth: optionalDate,

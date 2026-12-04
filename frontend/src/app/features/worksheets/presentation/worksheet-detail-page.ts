@@ -280,11 +280,6 @@ export class WorksheetDetailPage {
       });
   }
 
-  protected onCredentialRevealed(fieldLabel: string): void {
-    const sheet = this.sheet();
-    if (sheet) this.repo.logCredentialReveal(sheet.id, fieldLabel).subscribe();
-  }
-
   private fail(error: Error): void {
     this.busy.set(false);
     this.resync = false;

@@ -40,7 +40,7 @@ export const ROLES: {
       dashboard: ['view'],
       clients: ['view', 'create', 'edit', 'deactivate'],
       hr: ['view'],
-      users: ['view', 'create', 'edit', 'deactivate'],
+      users: ['view', 'create', 'edit', 'deactivate', 'reset_password'],
       worksheet: ['view', 'assign', 'approve', 'reassign', 'retarget'],
       audit: ['view'],
     }),
@@ -52,7 +52,7 @@ export const ROLES: {
     permissions: keysOf({
       dashboard: ['view'],
       clients: ['view', 'create', 'edit', 'deactivate', 'reveal_credentials'],
-      users: ['view', 'create', 'edit', 'deactivate'],
+      users: ['view', 'create', 'edit', 'deactivate', 'reset_password'],
       worksheet: ['view', 'plan', 'approve', 'reassign', 'retarget'],
     }),
   },
@@ -63,7 +63,7 @@ export const ROLES: {
     permissions: keysOf({
       dashboard: ['view'],
       clients: ['view', 'reveal_credentials'],
-      users: ['view', 'create', 'edit', 'deactivate'],
+      users: ['view', 'create', 'edit', 'deactivate', 'reset_password'],
       worksheet: ['view', 'allocate', 'finalize', 'document', 'reassign'],
     }),
   },

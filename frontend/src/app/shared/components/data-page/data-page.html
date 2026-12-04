@@ -6,11 +6,14 @@
   </app-page-header>
 }
 
+<div class="top" [class.top--inline]="!title()">
+<ng-content select="[leading]" />
 @if (summary().length) {
   <section class="summary">
     @for (item of summary(); track item.label; let first = $first) {
       <app-kpi-card
         [featured]="first"
+        [countOnly]="true"
         [label]="item.label"
         [value]="item.value"
         [icon]="item.icon ?? 'insights'"
@@ -41,6 +44,8 @@
       <ng-container [ngTemplateOutlet]="actionsTpl" />
     }
   </div>
+</div>
+
 </div>
 
 @if (errorMessage(); as message) {

@@ -40,6 +40,14 @@
   pointer-events: none;
 }
 
+// Count-only cards are narrow: a smaller dot patch keeps the pattern inside the card.
+:host(.kpi--count)::after {
+  top: 0.5rem;
+  right: 0.5rem;
+  width: 2.8rem;
+  height: 2.8rem;
+}
+
 // The first card of each row is the dark-green featured card with light text.
 :host(.kpi--featured) {
   border-color: transparent;

@@ -123,8 +123,11 @@ function clientBody(overrides: Record<string, unknown> = {}) {
   const pan = uniquePan();
   return {
     name: `Client ${pan}`,
-    address: '1 Test Road, Kochi',
     city: 'Kochi',
+    district: 'Ernakulam',
+    pinCode: '682001',
+    state: 'Kerala',
+    country: 'India',
     email: 'accounts@client.test',
     phone: '9847012345',
     organisationType: 'pvt-co',
@@ -135,15 +138,14 @@ function clientBody(overrides: Record<string, unknown> = {}) {
     directors: [
       {
         name: 'Asha Verma',
-        din: '01234567',
-        phone: '9847000222',
+        designation: 'Managing Director',
+        mobile: '9847000222',
         email: 'asha@client.test',
-        kycStatus: 'done',
       },
-      { name: 'Ravi Verma', din: '', phone: '', email: '', kycStatus: 'pending' },
+      { name: 'Ravi Verma', designation: '', mobile: '', email: '' },
     ],
     lawKeys: ['MCA', 'GST'],
-    teamIds: [],
+    clientType: 'corporate',
     ...overrides,
   };
 }
@@ -179,7 +181,8 @@ describe('clients', () => {
     expect(body.clientCode).toMatch(/^CLI-\d{4}$/);
     expect(body.organisationTypeLabel).toBe('Pvt Co');
     expect(body.directors).toHaveLength(2);
-    expect(body.directors[1].din).toBeNull();
+    expect(body.directors[0].designation).toBe('Managing Director');
+    expect(body.directors[1].designation).toBeNull();
     expect(body.lawKeys).toEqual(['GST', 'MCA']);
     expect(body.active).toBe(true);
     expect(JSON.stringify(body)).not.toMatch(/credential|password|ciphertext/i);
@@ -190,7 +193,7 @@ describe('clients', () => {
     expect(audit).toHaveLength(1);
   });
 
-  it('validates PAN, GSTIN, CIN/FRN, DIN, dates and email on the server', async () => {
+  it('validates PAN, GSTIN, CIN/FRN, dates and email on the server', async () => {
     const cases: [Record<string, unknown>, string][] = [
       [{ pan: 'BAD' }, 'pan'],
       [{ gstin: '32ABCDE1234F1Z5' }, 'gstin'], // does not contain the PAN
@@ -198,7 +201,7 @@ describe('clients', () => {
       [{ incorporationDate: '2999-01-01' }, 'incorporationDate'],
       [{ incorporationDate: '31/02/2020' }, 'incorporationDate'],
       [{ email: 'nope' }, 'email'],
-      [{ directors: [{ name: 'X', din: '123', kycStatus: 'done' }] }, 'directors.0.din'],
+      [{ directors: [{ name: 'X', designation: 'x'.repeat(101) }] }, 'directors.0.designation'],
       [{ name: '   ' }, 'name'],
     ];
     for (const [override, path] of cases) {
@@ -320,20 +323,77 @@ describe('clients', () => {
     expect((await api('get', `/clients/${other.id}`, board)).status).toBe(200);
   });
 
-  it('serves reference data and team options', async () => {
+  it('serves reference data', async () => {
     const ref = await api('get', '/clients/reference-data', member);
     expect(ref.body.organisationTypes.map((t: { key: string }) => t.key)).toEqual(
       expect.arrayContaining(['pvt-co', 'individual']),
     );
     expect(ref.body.laws.length).toBe(3);
-    const team = await api('get', '/clients/team-options', member);
-    expect(team.body.items.length).toBeGreaterThan(3);
-    expect(JSON.stringify(team.body)).not.toMatch(/passwordHash|email/);
   });
 
-  it('refuses a team member who is not an active staff member', async () => {
-    const res = await api('post', '/clients', manager, clientBody({ teamIds: [randomUUID()] }));
-    expect(res.status).toBe(400);
+  it('creates an individual client without any corporate field, in its own table', async () => {
+    const pan = uniquePan();
+    const individual = {
+      clientType: 'individual',
+      name: `Person ${pan}`,
+      phone: '9847000444',
+      city: 'Kochi',
+      district: 'Ernakulam',
+      pinCode: '682001',
+      state: 'Kerala',
+      country: 'India',
+      landmark: 'Near the park',
+      pan,
+      dateOfBirth: '1990-04-12',
+      lawKeys: ['GST'],
+    };
+    const res = await api('post', '/clients', manager, individual);
+    expect(res.status).toBe(201);
+    expect(res.body.clientType).toBe('individual');
+    expect(res.body).toMatchObject({ district: 'Ernakulam', pinCode: '682001', state: 'Kerala', country: 'India', landmark: 'Near the park' });
+    expect(res.body.dateOfBirth).toBe('1990-04-12');
+    expect(res.body.organisationType).toBeNull();
+    expect(res.body.gstin).toBeNull();
+    expect(res.body.directors).toEqual([]);
+    expect(res.body.clientCode).toMatch(/^CLI-\d{4,}$/);
+    const rows = await q<{ n: string }>(
+      `SELECT (SELECT count(*) FROM individual_clients WHERE "clientId" = $1)::text AS n`,
+      [res.body.id],
+    );
+    expect(rows[0].n).toBe('1');
+    const corp = await q<{ n: string }>(
+      `SELECT count(*)::text AS n FROM corporate_clients WHERE "clientId" = $1`,
+      [res.body.id],
+    );
+    expect(corp[0].n).toBe('0');
+
+    // Corporate-only fields are rejected for an individual, and the type cannot change.
+    for (const extra of [
+      { gstin: gstinFor(pan) },
+      { organisationType: 'pvt-co' },
+      { directors: [] },
+    ]) {
+      expect(
+        (await api('post', '/clients', manager, { ...individual, pan: uniquePan(), ...extra }))
+          .status,
+      ).toBe(400);
+    }
+    const { clientType: _t, ...rest } = clientBody();
+    expect(
+      (await api('put', `/clients/${res.body.id}`, manager, { ...rest, clientType: 'corporate' }))
+        .status,
+    ).toBe(400);
+    expect(
+      (await api('get', '/clients?clientType=individual&pageSize=100', manager)).body.items.every(
+        (c: { clientType: string }) => c.clientType === 'individual',
+      ),
+    ).toBe(true);
+  });
+
+  it('rejects the removed previousAuditor and teamIds fields', async () => {
+    for (const extra of [{ previousAuditor: 'X' }, { teamIds: [] }]) {
+      expect((await api('post', '/clients', manager, clientBody(extra))).status).toBe(400);
+    }
   });
 });
 
@@ -446,7 +506,6 @@ describe('credentials', () => {
       await api('get', `/clients/${clientId}`, manager),
       await api('get', '/clients?pageSize=100', manager),
       await api('get', `/clients/${clientId}/credentials/audit`, manager),
-      await api('get', '/clients/team-options', manager),
       await api('get', '/users?pageSize=100', manager),
       await api('get', '/users/assignable', manager),
       await api('get', '/departments', manager),
@@ -924,7 +983,11 @@ describe('staff visibility and rules', () => {
 
     // Created and edited a client.
     const author = await createFixtureUser(owner, A, 'lead', { managerId: manager.id });
-    await api('post', '/clients', manager, clientBody({ teamIds: [author.id] }));
+    const authored = (await api('post', '/clients', manager, clientBody())).body;
+    await owner.query(`UPDATE clients SET "createdBy" = $1 WHERE id = $2`, [
+      author.id,
+      authored.id,
+    ]);
     expect((await api('delete', `/users/${author.id}`, manager)).status).toBe(409);
 
     // A row created by mistake can be deleted.
@@ -1164,7 +1227,7 @@ describe('row-level security on the new tables', () => {
 
   beforeAll(async () => {
     userB = await createFixtureUser(owner, B, 'manager');
-    clientA = (await api('post', '/clients', manager, clientBody({ teamIds: [lead.id] }))).body.id;
+    clientA = (await api('post', '/clients', manager, clientBody())).body.id;
     clientB = (await api('post', '/clients', userB, clientBody(), B)).body.id;
     await api('put', `/clients/${clientA}/credentials`, manager, { key: 'mca.id', value: 'x-1' });
     await api('put', `/clients/${clientB}/credentials`, userB, { key: 'mca.id', value: 'x-2' }, B);
@@ -1181,7 +1244,8 @@ describe('row-level security on the new tables', () => {
     'clients',
     'client_directors',
     'client_laws',
-    'client_team',
+    'corporate_clients',
+    'individual_clients',
     'client_credentials',
   ];
 
@@ -1262,12 +1326,12 @@ describe('row-level security on the new tables', () => {
         [A.tenantId, clientB],
       ],
       [
-        `INSERT INTO client_team ("tenantId", "clientId", "userId") VALUES ($1, $2, $3)`,
-        [A.tenantId, clientA, userB.id],
+        `INSERT INTO corporate_clients ("tenantId", "clientId", "organisationTypeId") SELECT $1::uuid, $2::uuid, id FROM organisation_types WHERE "tenantId" = $1 LIMIT 1`,
+        [A.tenantId, clientB],
       ],
       [
-        `INSERT INTO client_team ("tenantId", "clientId", "userId") VALUES ($1, $2, $3)`,
-        [A.tenantId, clientB, lead.id],
+        `INSERT INTO individual_clients ("tenantId", "clientId") VALUES ($1, $2)`,
+        [A.tenantId, clientB],
       ],
       [
         `INSERT INTO client_credentials ("tenantId", "clientId", field, ciphertext, iv, "authTag", "keyId") VALUES ($1, $2, 'x.id', '\\x00', '\\x00', '\\x00', 'v1')`,
@@ -1278,12 +1342,12 @@ describe('row-level security on the new tables', () => {
         [A.tenantId, clientA, B.tenantId],
       ],
       [
-        `INSERT INTO clients ("tenantId", "branchId", "clientCode", name, address, "organisationTypeId", pan) SELECT $1::uuid, $2::uuid, 'CLI-8888', 'X', 'X', id, 'AAAAA1111A' FROM organisation_types WHERE "tenantId" = $1 LIMIT 1`,
+        `INSERT INTO clients ("tenantId", "branchId", "clientCode", "clientType", name, pan) VALUES ($1, $2, 'CLI-8888', 'INDIVIDUAL', 'X', 'AAAAA1111A')`,
         [A.tenantId, B.branchId],
       ],
       [
-        `INSERT INTO clients ("tenantId", "branchId", "clientCode", name, address, "organisationTypeId", pan) SELECT $1::uuid, $2::uuid, 'CLI-8889', 'X', 'X', id, 'AAAAA1111B' FROM organisation_types WHERE "tenantId" = $3 LIMIT 1`,
-        [A.tenantId, A.branchId, B.tenantId],
+        `UPDATE corporate_clients SET "organisationTypeId" = (SELECT id FROM organisation_types WHERE "tenantId" = $3 LIMIT 1) WHERE "tenantId" = $1 AND "clientId" = $2`,
+        [A.tenantId, clientA, B.tenantId],
       ],
     ];
     for (const [sql, params] of cases) {
@@ -1296,8 +1360,8 @@ describe('row-level security on the new tables', () => {
     await owner.query(`UPDATE clients SET "deletedAt" = now() WHERE id = $1`, [created.id]);
     await expect(
       owner.query(
-        `INSERT INTO clients ("tenantId", "branchId", "clientCode", name, address, "organisationTypeId", pan)
-         SELECT $1::uuid, $2::uuid, $3, 'Dup', 'Dup', id, 'ZZZZZ9999Z' FROM organisation_types WHERE "tenantId" = $1 LIMIT 1`,
+        `INSERT INTO clients ("tenantId", "branchId", "clientCode", "clientType", name, pan)
+         VALUES ($1, $2, $3, 'INDIVIDUAL', 'Dup', 'ZZZZZ9999Z')`,
         [A.tenantId, A.branchId, created.clientCode],
       ),
     ).rejects.toThrow(/unique|duplicate/i);

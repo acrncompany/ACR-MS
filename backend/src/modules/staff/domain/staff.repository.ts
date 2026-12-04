@@ -23,6 +23,8 @@ export abstract class StaffRepository {
     status: 'ACTIVE' | 'DISABLED',
     audit: StaffAuditSpec,
   ): Promise<void>;
+  /** Stores a new password hash (forcing a change at next login) with the audit row. */
+  abstract setPassword(id: string, passwordHash: string, audit: StaffAuditSpec): Promise<void>;
   /** Soft delete: the row stays (code and audit references stay valid), the email is released. */
   abstract softDelete(id: string, audit: StaffAuditSpec): Promise<void>;
 }

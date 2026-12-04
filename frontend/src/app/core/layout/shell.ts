@@ -15,11 +15,13 @@ import { homeRoute } from '../auth/auth.guard';
 import { AuthService } from '../auth/auth.service';
 import { SessionService } from '../auth/session.service';
 import { ThemeService } from '../theme/theme.service';
-import { NAV_ITEMS } from './nav-items';
+import { BodyLoader } from '../../shared/components/body-loader/body-loader';
+import { NAV_ITEMS, canSeeNavItem } from './nav-items';
 
 @Component({
   selector: 'app-shell',
   imports: [
+    BodyLoader,
     RouterOutlet,
     RouterLink,
     RouterLinkActive,
@@ -47,7 +49,7 @@ export class Shell {
   protected readonly mockFeatures = inject(AppConfigService).mockFeatures;
   protected readonly navGroups = computed(() => {
     this.user(); // re-evaluate when the signed-in user changes
-    const allowed = NAV_ITEMS.filter((item) => this.session.can(item.permission));
+    const allowed = NAV_ITEMS.filter((item) => canSeeNavItem(item, (p) => this.session.can(p)));
     // Sections keep the order in which NAV_ITEMS first mentions them.
     const sections = [...new Set(allowed.map((item) => item.section))];
     return sections.map((section) => ({
@@ -77,6 +79,7 @@ export class Shell {
     inject(AppConfigService).config.locale.locale,
     { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' },
   ).format(new Date());
+  protected readonly year = new Date().getFullYear();
   protected readonly drawerOpen = signal(false);
 
   protected readonly isMobile = toSignal(

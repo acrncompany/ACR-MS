@@ -52,7 +52,12 @@ export interface PasswordPromptData {
   `,
   styles: `
     .full {
-      width: min(28rem, 90vw);
+      width: min(22rem, 90vw);
+      margin-top: 1rem;
+      margin-bottom: 1rem;
+    }
+    p {
+      margin: 0.5rem 0 0;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

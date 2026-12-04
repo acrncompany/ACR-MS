@@ -92,6 +92,10 @@ export class ApiAuthRepository extends AuthRepository {
       .pipe(map(() => undefined));
   }
 
+  verifyPassword(password: string): Observable<void> {
+    return this.http.post<void>(this.url('verify-password'), { password }).pipe(map(() => undefined));
+  }
+
   changePassword(currentPassword: string, newPassword: string): Observable<void> {
     return this.http
       .post<void>(this.url('change-password'), { currentPassword, newPassword })

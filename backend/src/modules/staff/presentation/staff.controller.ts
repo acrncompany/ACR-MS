@@ -21,16 +21,19 @@ import {
   ListCreatablePositionsUseCase,
   ListStaffUseCase,
   PeekStaffCodeUseCase,
+  ResetStaffPasswordUseCase,
   SetStaffActiveUseCase,
   UpdateStaffUseCase,
 } from '../domain/staff.use-cases.js';
 import {
   createStaffSchema,
   listStaffQuerySchema,
+  resetPasswordSchema,
   staffIdParam,
   updateStaffSchema,
   type CreateStaffDto,
   type ListStaffQuery,
+  type ResetPasswordDto,
   type UpdateStaffDto,
 } from './staff.dto.js';
 
@@ -49,6 +52,7 @@ export class StaffController {
     private readonly setActive: SetStaffActiveUseCase,
     private readonly deleteStaff: DeleteStaffUseCase,
     private readonly peekCode: PeekStaffCodeUseCase,
+    private readonly resetPassword: ResetStaffPasswordUseCase,
   ) {}
 
   @RequirePermission('users.view')
@@ -120,6 +124,19 @@ export class StaffController {
   @HttpCode(204)
   async reactivate(@Param('id', idParam) id: string, @CurrentActor() actor: Actor): Promise<void> {
     await this.setActive.execute(actor, id, true);
+  }
+
+  /** The new temporary password is in the response ONCE; the response is never cached. */
+  @RequirePermission('users.reset_password')
+  @Post(':id/reset-password')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  reset(
+    @Param('id', idParam) id: string,
+    @Body(new ZodValidationPipe(resetPasswordSchema)) body: ResetPasswordDto,
+    @CurrentActor() actor: Actor,
+  ) {
+    return this.resetPassword.execute(actor, id, body);
   }
 
   /** 409 with a clear message when the person has history. */

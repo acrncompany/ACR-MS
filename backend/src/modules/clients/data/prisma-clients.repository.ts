@@ -10,7 +10,6 @@ import {
   ClientQuery,
   ClientRecord,
   ClientWrite,
-  KycStatusValue,
   ReferenceData,
 } from '../domain/client.records.js';
 import { ClientsRepository } from '../domain/clients.repository.js';
@@ -19,106 +18,118 @@ const CLIENT_SELECT = {
   id: true,
   clientCode: true,
   branchId: true,
+  clientType: true,
   name: true,
-  address: true,
   city: true,
+  district: true,
+  pinCode: true,
+  state: true,
+  country: true,
+  landmark: true,
   email: true,
   phone: true,
-  cinFrn: true,
-  incorporationDate: true,
   pan: true,
-  gstin: true,
-  previousAuditor: true,
   active: true,
-  organisationType: { select: { key: true, label: true } },
+  individual: { select: { dateOfBirth: true } },
+  corporate: {
+    select: {
+      cinFrn: true,
+      incorporationDate: true,
+      gstin: true,
+      organisationType: { select: { key: true, label: true } },
+    },
+  },
   directors: {
     where: { deletedAt: null },
     select: {
       id: true,
       name: true,
-      din: true,
-      phone: true,
+      designation: true,
+      mobile: true,
       email: true,
-      kycStatus: true,
       sortOrder: true,
     },
   },
   laws: { select: { law: { select: { key: true } } } },
-  team: { select: { user: { select: { id: true, name: true } } } },
 } as const;
 
 type Row = {
   id: string;
   clientCode: string;
   branchId: string;
+  clientType: 'INDIVIDUAL' | 'CORPORATE';
   name: string;
-  address: string;
   city: string | null;
+  district: string | null;
+  pinCode: string | null;
+  state: string | null;
+  country: string | null;
+  landmark: string | null;
   email: string | null;
   phone: string | null;
-  cinFrn: string | null;
-  incorporationDate: Date | null;
   pan: string;
-  gstin: string | null;
-  previousAuditor: string | null;
   active: boolean;
-  organisationType: { key: string; label: string };
+  individual: { dateOfBirth: Date | null } | null;
+  corporate: {
+    cinFrn: string | null;
+    incorporationDate: Date | null;
+    gstin: string | null;
+    organisationType: { key: string; label: string };
+  } | null;
   directors: {
     id: string;
     name: string;
-    din: string | null;
-    phone: string | null;
+    designation: string | null;
+    mobile: string | null;
     email: string | null;
-    kycStatus: 'DONE' | 'PENDING';
     sortOrder: number;
   }[];
   laws: { law: { key: string } }[];
-  team: { user: { id: string; name: string } }[];
 };
 
-const isoDate = (d: Date | null): string | null => (d ? d.toISOString().slice(0, 10) : null);
+const isoDate = (d: Date | null | undefined): string | null =>
+  d ? d.toISOString().slice(0, 10) : null;
 const toDate = (s: string | null): Date | null => (s ? new Date(`${s}T00:00:00.000Z`) : null);
 
 function toRecord(row: Row): ClientRecord {
-  const team = [...row.team].sort((a, b) => a.user.name.localeCompare(b.user.name));
   return {
     id: row.id,
     clientCode: row.clientCode,
     branchId: row.branchId,
+    clientType: row.clientType === 'INDIVIDUAL' ? 'individual' : 'corporate',
     name: row.name,
-    address: row.address,
     city: row.city,
+    district: row.district,
+    pinCode: row.pinCode,
+    state: row.state,
+    country: row.country,
+    landmark: row.landmark,
     email: row.email,
     phone: row.phone,
-    organisationType: row.organisationType.key,
-    organisationTypeLabel: row.organisationType.label,
-    cinFrn: row.cinFrn,
-    incorporationDate: isoDate(row.incorporationDate),
     pan: row.pan,
-    gstin: row.gstin,
-    previousAuditor: row.previousAuditor,
+    dateOfBirth: isoDate(row.individual?.dateOfBirth),
+    organisationType: row.corporate?.organisationType.key ?? null,
+    organisationTypeLabel: row.corporate?.organisationType.label ?? null,
+    cinFrn: row.corporate?.cinFrn ?? null,
+    incorporationDate: isoDate(row.corporate?.incorporationDate),
+    gstin: row.corporate?.gstin ?? null,
     active: row.active,
     directors: [...row.directors]
       .sort((a, b) => a.sortOrder - b.sortOrder)
       .map((d) => ({
         id: d.id,
         name: d.name,
-        din: d.din,
-        phone: d.phone,
+        designation: d.designation,
+        mobile: d.mobile,
         email: d.email,
-        kycStatus: d.kycStatus === 'DONE' ? 'done' : 'pending',
       })),
     lawKeys: row.laws.map((l) => l.law.key).sort(),
-    teamIds: team.map((t) => t.user.id),
-    team: team.map((t) => t.user.name),
   };
 }
 
-const kyc = (s: KycStatusValue): 'DONE' | 'PENDING' => (s === 'done' ? 'DONE' : 'PENDING');
-
 const ERRORS = {
   unique: 'A client with this PAN already exists',
-  reference: 'The branch, organisation type, law or team member does not exist',
+  reference: 'The branch, organisation type or law does not exist',
 };
 
 @Injectable()
@@ -135,13 +146,19 @@ export class PrismaClientsRepository extends ClientsRepository {
       deletedAt: null,
       ...(query.active === null ? {} : { active: query.active }),
       ...(query.branchIds ? { branchId: { in: query.branchIds } } : {}),
+      ...(query.clientType
+        ? {
+            clientType:
+              query.clientType === 'individual' ? ('INDIVIDUAL' as const) : ('CORPORATE' as const),
+          }
+        : {}),
       ...(query.q
         ? {
             OR: [
               { name: { contains: query.q, mode: 'insensitive' as const } },
               { clientCode: { contains: query.q, mode: 'insensitive' as const } },
               { pan: { contains: query.q, mode: 'insensitive' as const } },
-              { gstin: { contains: query.q, mode: 'insensitive' as const } },
+              { corporate: { gstin: { contains: query.q, mode: 'insensitive' as const } } },
             ],
           }
         : {}),
@@ -192,10 +209,6 @@ export class PrismaClientsRepository extends ClientsRepository {
     return {
       organisationTypes: types,
       laws,
-      kycStatuses: [
-        { key: 'done', label: 'Done' },
-        { key: 'pending', label: 'Pending' },
-      ],
     };
   }
 
@@ -206,7 +219,7 @@ export class PrismaClientsRepository extends ClientsRepository {
   ): Promise<ClientRecord> {
     try {
       return await this.prisma.tx(async (tx) => {
-        const organisationTypeId = await this.organisationTypeId(tx, input.organisationType);
+        const organisationTypeId = await this.organisationTypeIdFor(tx, input);
         const lawIds = await this.lawIds(tx, input.lawKeys);
         // The code is issued INSIDE this transaction: one atomic increment, never count + 1.
         const clientCode = await issueCode(tx, 'client');
@@ -215,12 +228,13 @@ export class PrismaClientsRepository extends ClientsRepository {
             branchId,
             clientCode,
             ...this.fields(input),
-            organisationTypeId,
+            clientType: input.clientType === 'individual' ? 'INDIVIDUAL' : 'CORPORATE',
             createdBy: audit.userId,
             updatedBy: audit.userId,
           } as never,
           select: { id: true },
         });
+        await this.writeDetails(tx, created.id, input, organisationTypeId, audit.userId, true);
         await this.writeChildren(tx, created.id, input, lawIds, audit.userId);
         await this.audit.executeIn(tx, {
           ...audit,
@@ -243,19 +257,19 @@ export class PrismaClientsRepository extends ClientsRepository {
   async update(id: string, input: ClientWrite, audit: ClientAuditSpec): Promise<ClientRecord> {
     try {
       return await this.prisma.tx(async (tx) => {
-        const organisationTypeId = await this.organisationTypeId(tx, input.organisationType);
+        const organisationTypeId = await this.organisationTypeIdFor(tx, input);
         const lawIds = await this.lawIds(tx, input.lawKeys);
-        // clientCode and branchId are never part of an update.
+        // clientCode, branchId and clientType are never part of an update.
         await tx.client.updateMany({
           where: { id, deletedAt: null },
-          data: { ...this.fields(input), organisationTypeId, updatedBy: audit.userId },
+          data: { ...this.fields(input), updatedBy: audit.userId },
         });
+        await this.writeDetails(tx, id, input, organisationTypeId, audit.userId, false);
         await tx.clientDirector.updateMany({
           where: { clientId: id, deletedAt: null },
           data: { deletedAt: new Date() },
         });
         await tx.clientLaw.deleteMany({ where: { clientId: id } });
-        await tx.clientTeamMember.deleteMany({ where: { clientId: id } });
         await this.writeChildren(tx, id, input, lawIds, audit.userId);
         await this.audit.executeIn(tx, { ...audit, entity: 'client', entityId: id });
         const row = await tx.client.findFirstOrThrow({ where: { id }, select: CLIENT_SELECT });
@@ -277,37 +291,77 @@ export class PrismaClientsRepository extends ClientsRepository {
   }
 
   async countTouchedBy(userId: string): Promise<number> {
-    const [authored, team] = await Promise.all([
-      this.prisma.client.client.count({
-        where: { OR: [{ createdBy: userId }, { updatedBy: userId }] },
-      }),
-      this.prisma.client.clientTeamMember.count({ where: { userId } }),
-    ]);
-    return authored + team;
+    return this.prisma.client.client.count({
+      where: { OR: [{ createdBy: userId }, { updatedBy: userId }] },
+    });
   }
 
+  /** Shared master fields only; the type-specific ones go to their own table. */
   private fields(input: ClientWrite) {
     return {
       name: input.name,
-      address: input.address,
       city: input.city,
+      district: input.district,
+      pinCode: input.pinCode,
+      state: input.state,
+      country: input.country,
+      landmark: input.landmark,
       email: input.email,
       phone: input.phone,
-      cinFrn: input.cinFrn,
-      incorporationDate: toDate(input.incorporationDate),
       pan: input.pan,
-      gstin: input.gstin,
-      previousAuditor: input.previousAuditor,
     };
   }
 
-  private async organisationTypeId(tx: TenantTransaction, key: string): Promise<string> {
+  private async organisationTypeIdFor(
+    tx: TenantTransaction,
+    input: ClientWrite,
+  ): Promise<string | null> {
+    if (input.clientType !== 'corporate') return null;
     const row = await tx.organisationType.findFirst({
-      where: { key, deletedAt: null },
+      where: { key: input.organisationType, deletedAt: null },
       select: { id: true },
     });
-    if (!row) throw new ValidationError(`Unknown organisation type "${key}"`, 'UNKNOWN_REFERENCE');
+    if (!row) {
+      throw new ValidationError(
+        `Unknown organisation type "${input.organisationType}"`,
+        'UNKNOWN_REFERENCE',
+      );
+    }
     return row.id;
+  }
+
+  /** The individual or corporate detail row (one per client; the type never changes). */
+  private async writeDetails(
+    tx: TenantTransaction,
+    clientId: string,
+    input: ClientWrite,
+    organisationTypeId: string | null,
+    actorId: string,
+    creating: boolean,
+  ): Promise<void> {
+    if (input.clientType === 'individual') {
+      const data = { dateOfBirth: toDate(input.dateOfBirth), updatedBy: actorId };
+      if (creating) {
+        await tx.individualClient.create({
+          data: { clientId, ...data, createdBy: actorId } as never,
+        });
+      } else {
+        await tx.individualClient.updateMany({ where: { clientId }, data });
+      }
+      return;
+    }
+    const data = {
+      cinFrn: input.cinFrn,
+      incorporationDate: toDate(input.incorporationDate),
+      gstin: input.gstin,
+      organisationTypeId,
+      updatedBy: actorId,
+    };
+    if (creating) {
+      await tx.corporateClient.create({ data: { clientId, ...data, createdBy: actorId } as never });
+    } else {
+      await tx.corporateClient.updateMany({ where: { clientId }, data: data as never });
+    }
   }
 
   private async lawIds(tx: TenantTransaction, keys: string[]): Promise<string[]> {
@@ -330,15 +384,14 @@ export class PrismaClientsRepository extends ClientsRepository {
     lawIds: string[],
     actorId: string,
   ): Promise<void> {
-    if (input.directors.length) {
+    if (input.clientType === 'corporate' && input.directors.length) {
       await tx.clientDirector.createMany({
         data: input.directors.map((d, index) => ({
           clientId,
           name: d.name,
-          din: d.din,
-          phone: d.phone,
+          designation: d.designation,
+          mobile: d.mobile,
           email: d.email,
-          kycStatus: kyc(d.kycStatus),
           sortOrder: index,
           createdBy: actorId,
         })) as never,
@@ -347,11 +400,6 @@ export class PrismaClientsRepository extends ClientsRepository {
     if (lawIds.length) {
       await tx.clientLaw.createMany({
         data: lawIds.map((lawId) => ({ clientId, lawId, createdBy: actorId })) as never,
-      });
-    }
-    if (input.teamIds.length) {
-      await tx.clientTeamMember.createMany({
-        data: input.teamIds.map((userId) => ({ clientId, userId, createdBy: actorId })) as never,
       });
     }
   }

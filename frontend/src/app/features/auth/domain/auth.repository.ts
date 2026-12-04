@@ -18,5 +18,7 @@ export abstract class AuthRepository {
   /** Ends every session of the user, on all devices. */
   abstract logoutAll(): Observable<void>;
   /** The user chooses their own password (required after an admin set a temporary one). */
+  /** Re-authentication only: succeeds when the password is the signed-in user's, changes nothing. */
+  abstract verifyPassword(password: string): Observable<void>;
   abstract changePassword(currentPassword: string, newPassword: string): Observable<void>;
 }

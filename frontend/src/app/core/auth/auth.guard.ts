@@ -1,6 +1,6 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
-import { NAV_ITEMS } from '../layout/nav-items';
+import { NAV_ITEMS, canSeeNavItem } from '../layout/nav-items';
 import { SessionService } from './session.service';
 
 /** Signed in. A user who still has a temporary password is sent to choose their own first. */
@@ -28,7 +28,7 @@ export const guestGuard: CanActivateFn = () => {
  * their work.
  */
 export function homeRoute(session: SessionService): string | null {
-  const allowed = NAV_ITEMS.filter((item) => session.can(item.permission));
+  const allowed = NAV_ITEMS.filter((item) => canSeeNavItem(item, (p) => session.can(p)));
   const work = allowed.find((item) => item.section !== 'Administration');
   return (work ?? allowed[0])?.route ?? null;
 }

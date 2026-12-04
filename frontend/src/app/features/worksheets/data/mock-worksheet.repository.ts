@@ -243,10 +243,10 @@ export class MockWorksheetRepository extends WorksheetRepository {
                     clientId: client.id,
                     workTypeKey: rule.workTypeKey,
                     period,
-                    mobile: client.directors[0]?.phone ?? '',
+                    mobile: client.directors[0]?.mobile ?? '',
                     contacts: client.directors.map((p) => ({
                       name: p.name,
-                      phone: p.phone,
+                      phone: p.mobile,
                       email: p.email,
                     })),
                   },

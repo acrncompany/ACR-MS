@@ -1,7 +1,7 @@
 @if (sheet(); as s) {
   @let r = row();
   <app-page-header [title]="s.workNo" [badge]="r?.clientCode ?? ''">
-    <a mat-stroked-button routerLink="/worksheets/list">
+    <a class="back-btn" mat-stroked-button routerLink="/worksheets/list">
       <mat-icon>arrow_back</mat-icon> All sheets
     </a>
     <a mat-stroked-button [routerLink]="['/print/worksheets', s.id]" target="_blank">
@@ -91,7 +91,6 @@
         [workflow]="config()"
         [locale]="ctx.locale.locale"
         [names]="names"
-        (credentialRevealed)="onCredentialRevealed($event)"
       />
       <aside class="side">
         <app-timeline-panel

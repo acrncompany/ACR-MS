@@ -19,16 +19,16 @@ import { PageHeader } from '../../../shared/components/page-header/page-header';
 import { formatDate } from '../../../shared/utils/date';
 import { Client } from '../domain/client.models';
 import { ClientRepository } from '../domain/client.repository';
-import { CredentialsCard } from './credentials-card';
+import { ClientTypeIcon } from './client-type-icon';
 
-/** Client master record: profile, directors, laws and portal credentials. */
+/** Client master record: profile, directors and laws. */
 @Component({
   selector: 'app-client-detail-page',
-  imports: [CredentialsCard, MatButtonModule, MatCardModule, MatIconModule, PageHeader, RouterLink],
+  imports: [ClientTypeIcon, MatButtonModule, MatCardModule, MatIconModule, PageHeader, RouterLink],
   template: `
     @if (client(); as c) {
       <app-page-header [title]="c.name" [badge]="c.clientCode">
-        <a mat-stroked-button routerLink="/masters/clients">
+        <a class="back-btn" mat-stroked-button routerLink="/masters/clients">
           <mat-icon>arrow_back</mat-icon> All clients
         </a>
         <a mat-stroked-button [routerLink]="['/print/clients', c.id]">
@@ -55,138 +55,185 @@ import { CredentialsCard } from './credentials-card';
       }
 
       <mat-card appearance="outlined" class="card">
-        <h2>Profile</h2>
+        <h2 class="type-title">
+          <app-client-type-icon [type]="c.clientType" />
+          {{ c.clientType === 'individual' ? 'Individual client' : 'Corporate client' }}
+        </h2>
         <dl class="facts">
           <div>
             <dt>Client code</dt>
             <dd>{{ c.clientCode }}</dd>
           </div>
-          <div>
-            <dt>Organisation type</dt>
-            <dd>{{ c.organisationTypeLabel }}</dd>
+          <div class="span-2">
+            <dt>Name</dt>
+            <dd>{{ c.name }}</dd>
           </div>
-          <div>
-            <dt>CIN / FRN</dt>
-            <dd>{{ c.cinFrn || '—' }}</dd>
-          </div>
-          <div>
-            <dt>Date of incorporation / formation</dt>
-            <dd>{{ date(c.incorporationDate) || '—' }}</dd>
-          </div>
+          @if (c.clientType === 'corporate') {
+            <div>
+              <dt>Organisation type</dt>
+              <dd>{{ c.organisationTypeLabel || '—' }}</dd>
+            </div>
+            <div>
+              <dt>CIN / FRN</dt>
+              <dd>{{ c.cinFrn || '—' }}</dd>
+            </div>
+            <div>
+              <dt>Date of incorporation / formation</dt>
+              <dd>{{ date(c.incorporationDate) || '—' }}</dd>
+            </div>
+          } @else {
+            <div>
+              <dt>Date of birth</dt>
+              <dd>{{ date(c.dateOfBirth) || '—' }}</dd>
+            </div>
+          }
           <div>
             <dt>PAN</dt>
             <dd>{{ c.pan }}</dd>
           </div>
           <div>
-            <dt>GSTIN</dt>
-            <dd>{{ c.gstin || '—' }}</dd>
+            <dt>Phone</dt>
+            <dd>{{ c.phone || '—' }}</dd>
           </div>
           <div>
             <dt>Email</dt>
             <dd>{{ c.email || '—' }}</dd>
           </div>
-          <div>
-            <dt>Phone</dt>
-            <dd>{{ c.phone || '—' }}</dd>
-          </div>
-          <div class="wide">
-            <dt>Address</dt>
-            <dd>{{ c.address }}{{ c.city ? ', ' + c.city : '' }}</dd>
-          </div>
-          <div>
-            <dt>Previous auditor</dt>
-            <dd>{{ c.previousAuditor || '—' }}</dd>
-          </div>
-          <div>
-            <dt>Assigned team</dt>
-            <dd>{{ c.team.join(', ') || '—' }}</dd>
-          </div>
-          <div>
-            <dt>Recurring work</dt>
-            <dd>
-              @for (rule of c.recurring; track rule.workTypeKey + rule.frequency) {
-                <span class="chip">{{ rule.workTypeKey }} · {{ rule.frequency }}</span>
-              } @empty {
-                —
-              }
-            </dd>
-          </div>
+          @if (c.clientType === 'corporate') {
+            <div>
+              <dt>GSTIN</dt>
+              <dd>{{ c.gstin || '—' }}</dd>
+            </div>
+          }
         </dl>
       </mat-card>
 
       <mat-card appearance="outlined" class="card">
-        <h2>Directors / partners</h2>
-        <div class="table-wrap">
-          <table class="plain">
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>DIN</th>
-                <th>Phone</th>
-                <th>Email</th>
-                <th>KYC</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (d of c.directors; track d.id) {
-                <tr>
-                  <td>{{ d.name }}</td>
-                  <td>{{ d.din || '—' }}</td>
-                  <td>{{ d.phone || '—' }}</td>
-                  <td>{{ d.email || '—' }}</td>
-                  <td>
-                    <span class="kyc" [class.kyc--done]="d.kycStatus === 'done'">{{
-                      d.kycStatus === 'done' ? 'Done' : 'Pending'
-                    }}</span>
-                  </td>
-                </tr>
-              } @empty {
-                <tr>
-                  <td colspan="5">None added.</td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
+        <h2>Address</h2>
+        <dl class="facts">
+          <div>
+            <dt>City</dt>
+            <dd>{{ c.city || '—' }}</dd>
+          </div>
+          <div>
+            <dt>District</dt>
+            <dd>{{ c.district || '—' }}</dd>
+          </div>
+          <div>
+            <dt>PIN</dt>
+            <dd>{{ c.pinCode || '—' }}</dd>
+          </div>
+          <div>
+            <dt>State</dt>
+            <dd>{{ c.state || '—' }}</dd>
+          </div>
+          <div>
+            <dt>Country</dt>
+            <dd>{{ c.country || '—' }}</dd>
+          </div>
+          <div>
+            <dt>Landmark</dt>
+            <dd>{{ c.landmark || '—' }}</dd>
+          </div>
+        </dl>
       </mat-card>
+
+      @if (c.clientType === 'corporate') {
+        <mat-card appearance="outlined" class="card">
+          <h2>Contact details</h2>
+          <div class="table-wrap">
+            <table class="plain">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Designation</th>
+                  <th>Mobile</th>
+                  <th>Email</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (d of c.directors; track d.id) {
+                  <tr>
+                    <td>{{ d.name }}</td>
+                    <td>{{ d.designation || '—' }}</td>
+                    <td>{{ d.mobile || '—' }}</td>
+                    <td>{{ d.email || '—' }}</td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="4">None added.</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </mat-card>
+      }
 
       <mat-card appearance="outlined" class="card">
         <h2>Applicable laws</h2>
-        <div>
+        <div class="value">
           @for (law of c.lawKeys; track law) {
             <span class="chip">{{ law }}</span>
           } @empty {
             <span>None selected.</span>
           }
         </div>
+        @if (c.recurring.length) {
+          <dl class="facts">
+            <div>
+              <dt>Recurring work</dt>
+              <dd>
+                @for (rule of c.recurring; track rule.workTypeKey + rule.frequency) {
+                  <span class="chip">{{ rule.workTypeKey }} · {{ rule.frequency }}</span>
+                }
+              </dd>
+            </div>
+          </dl>
+        }
       </mat-card>
-
-      <app-credentials-card
-        [clientId]="c.id"
-        [credentialsSet]="c.credentialsSet"
-        (changed)="reload()"
-      />
     } @else if (error(); as message) {
       <p class="banner" role="alert"><mat-icon>error</mat-icon> {{ message }}</p>
-      <a mat-stroked-button routerLink="/masters/clients">
+      <a class="back-btn" mat-stroked-button routerLink="/masters/clients">
         <mat-icon>arrow_back</mat-icon> All clients
       </a>
     } @else {
-      <p class="banner" role="status">Loading…</p>
+      <p class="loading" role="status">Loading…</p>
     }
   `,
   styles: `
     :host {
       display: flex;
       flex-direction: column;
-      gap: 1rem;
+      gap: 0;
     }
+    :host > app-page-header,
+    :host > .banner {
+      margin-bottom: 0.75rem;
+    }
+    /* Square sections that touch, like the create form (borders overlap by 1px). */
     .card {
+      --mat-card-outlined-container-shape: 0;
+      border-radius: 0;
       padding: 1rem 1.25rem;
+    }
+    .card + .card {
+      margin-top: -1px;
+    }
+    .type-title {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      color: var(--mat-sys-primary);
     }
     h2 {
       margin: 0 0 0.75rem;
       font: var(--mat-sys-title-medium);
+    }
+    .loading {
+      margin: 0;
+      padding: 0.6rem 0;
+      color: var(--mat-sys-on-surface-variant);
     }
     .banner {
       display: flex;
@@ -200,12 +247,25 @@ import { CredentialsCard } from './credentials-card';
     }
     .facts {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-      gap: 0.75rem 1.5rem;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.75rem 1rem;
       margin: 0;
     }
-    .facts .wide {
-      grid-column: 1 / -1;
+    .facts .span-2 {
+      grid-column: span 2;
+    }
+    @media (max-width: 900px) {
+      .facts {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+    @media (max-width: 600px) {
+      .facts {
+        grid-template-columns: 1fr;
+      }
+      .facts .span-2 {
+        grid-column: auto;
+      }
     }
     dt {
       color: var(--mat-sys-on-surface-variant);
@@ -214,6 +274,11 @@ import { CredentialsCard } from './credentials-card';
     dd {
       margin: 0;
       overflow-wrap: anywhere;
+      font: var(--mat-sys-body-large);
+      font-weight: 500;
+    }
+    .value {
+      font: var(--mat-sys-body-large);
     }
     .table-wrap {
       overflow-x: auto;
@@ -228,13 +293,13 @@ import { CredentialsCard } from './credentials-card';
       text-align: left;
       border-bottom: 1px solid var(--mat-sys-outline-variant);
       white-space: nowrap;
+      font: var(--mat-sys-body-large);
     }
     .plain th {
       color: var(--mat-sys-on-surface-variant);
       font: var(--mat-sys-label-medium);
     }
-    .chip,
-    .kyc {
+    .chip {
       display: inline-block;
       margin: 0 0.35rem 0.25rem 0;
       padding: 0 0.6rem;
@@ -243,15 +308,6 @@ import { CredentialsCard } from './credentials-card';
       color: var(--mat-sys-on-secondary-container);
       font: var(--mat-sys-label-medium);
       line-height: 1.6rem;
-    }
-    .kyc {
-      margin: 0;
-      background: var(--mat-sys-tertiary-container);
-      color: var(--mat-sys-on-tertiary-container);
-    }
-    .kyc--done {
-      background: var(--mat-sys-primary-container);
-      color: var(--mat-sys-on-primary-container);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

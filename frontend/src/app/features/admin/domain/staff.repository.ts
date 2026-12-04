@@ -31,4 +31,12 @@ export abstract class StaffRepository {
   abstract update(id: string, input: Partial<StaffInput>): Observable<StaffMember>;
   abstract setActive(id: string, active: boolean): Observable<void>;
   abstract delete(id: string): Observable<void>;
+  /**
+   * Admin issues a new temporary password (re-entering their OWN password). The server generates
+   * it, returns it ONCE, ends the person's sessions and forces a change at next sign-in.
+   */
+  abstract resetPassword(
+    id: string,
+    currentPassword: string,
+  ): Observable<{ temporaryPassword: string }>;
 }

@@ -38,7 +38,7 @@ export const WORKSHEET_ACTIONS = [
  */
 export const MODULE_EXTRA_ACTIONS = {
   clients: ['deactivate', 'reveal_credentials'],
-  users: ['deactivate'],
+  users: ['deactivate', 'reset_password'],
 } as const;
 
 export interface PermissionDef {
@@ -67,6 +67,7 @@ const EXTRA_DESCRIPTIONS: Record<string, string> = {
   'clients.deactivate': 'Deactivate or reactivate a client',
   'clients.reveal_credentials': 'Reveal a client portal credential (audited)',
   'users.deactivate': 'Deactivate or reactivate a staff member',
+  'users.reset_password': 'Issue a new temporary password to a staff member (audited)',
 };
 
 const WORKSHEET_DESCRIPTIONS: Record<(typeof WORKSHEET_ACTIONS)[number], string> = {

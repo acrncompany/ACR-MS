@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AuditModule } from '../audit/audit.module.js';
 import { CredentialsModule } from '../credentials/credentials.module.js';
-import { UserModule } from '../user/user.module.js';
 import { PrismaClientsRepository } from './data/prisma-clients.repository.js';
 import { ClientsRepository } from './domain/clients.repository.js';
 import {
@@ -10,7 +9,6 @@ import {
   GetClientReferenceDataUseCase,
   GetClientUseCase,
   ListClientsUseCase,
-  ListTeamOptionsUseCase,
   PeekClientCodeUseCase,
   SetClientActiveUseCase,
   UpdateClientUseCase,
@@ -18,14 +16,13 @@ import {
 import { ClientsController } from './presentation/clients.controller.js';
 
 @Module({
-  imports: [AuditModule, CredentialsModule, UserModule],
+  imports: [AuditModule, CredentialsModule],
   controllers: [ClientsController],
   providers: [
     { provide: ClientsRepository, useClass: PrismaClientsRepository },
     ListClientsUseCase,
     GetClientUseCase,
     GetClientReferenceDataUseCase,
-    ListTeamOptionsUseCase,
     PeekClientCodeUseCase,
     CreateClientUseCase,
     UpdateClientUseCase,

@@ -34,7 +34,7 @@ import { FilterSelect } from '../../../shared/components/filter-select/filter-se
     FilterSelect,
   ],
   template: `
-    <app-page-header title="Work sheets">
+    <app-page-header>
       @if (canCreate) {
         <button mat-flat-button type="button" (click)="create()">
           <mat-icon>add</mat-icon>

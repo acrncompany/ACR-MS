@@ -48,10 +48,6 @@ export interface PersonEntry {
   name: string;
   email: string;
   mobNo: string;
-  departmentId: string | null;
-  departmentName: string | null;
-  designationId: string | null;
-  designationName: string | null;
   reportingManagerId: string | null;
   reportingManagerName: string | null;
   /** ISO date (YYYY-MM-DD). */
@@ -119,15 +115,15 @@ export interface PersonDetail extends PersonEntry {
 
 export type PersonInput = Omit<
   PersonDetail,
-  | 'id'
-  | 'name'
-  | 'code'
-  | 'departmentName'
-  | 'designationName'
-  | 'reportingManagerName'
-  | 'documents'
-  | 'additionalDocuments'
+  'id' | 'name' | 'code' | 'reportingManagerName' | 'documents' | 'additionalDocuments'
 >;
+
+/** Outcome of an Excel bulk import: valid rows are saved, bad rows are listed with their sheet row. */
+export interface ImportResult {
+  total: number;
+  created: number;
+  errors: { row: number; message: string }[];
+}
 
 /** An active department, designation or employee for a dropdown (designations carry their department). */
 export interface DirectoryOption {

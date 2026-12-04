@@ -145,14 +145,10 @@ const ACCEPT = ['.pdf', '.jpg', '.jpeg', '.png', '.doc', '.docx'];
     }
     .choose,
     .view {
-      --mat-button-outlined-container-height: 30px;
-      --mat-button-filled-container-height: 30px;
       --mat-button-outlined-horizontal-padding: 10px;
       --mat-button-filled-horizontal-padding: 10px;
       --mat-button-outlined-with-icon-horizontal-padding: 10px;
       --mat-button-filled-with-icon-horizontal-padding: 10px;
-      --mat-button-outlined-label-text-size: 12px;
-      --mat-button-filled-label-text-size: 12px;
       --mat-button-outlined-icon-spacing: 4px;
       --mat-button-filled-icon-spacing: 4px;
     }

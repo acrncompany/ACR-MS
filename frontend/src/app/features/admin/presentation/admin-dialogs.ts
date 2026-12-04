@@ -555,6 +555,8 @@ export interface TemporaryPasswordDialogData {
   employeeCode: string;
   email: string;
   password: string;
+  /** 'reset' when an admin issued a new one for an existing person (default: just created). */
+  reason?: 'created' | 'reset';
 }
 
 /** Shows a generated temporary password ONCE. It is not stored anywhere and cannot be shown again. */
@@ -565,9 +567,10 @@ export interface TemporaryPasswordDialogData {
     <h2 mat-dialog-title>Temporary password</h2>
     <mat-dialog-content>
       <p>
-        {{ data.name }} ({{ data.employeeCode }}) was created. Give them this temporary password for
-        <strong>{{ data.email }}</strong
-        >. They must choose their own at first sign-in.
+        {{ data.name }} ({{ data.employeeCode }})
+        {{ data.reason === 'reset' ? 'has a new password.' : 'was created.' }} Give them this
+        temporary password for <strong>{{ data.email }}</strong
+        >. They must choose their own at next sign-in.
       </p>
       <p class="secret" aria-live="polite">
         <code>{{ data.password }}</code>

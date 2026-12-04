@@ -8,7 +8,10 @@ import {
   Patch,
   Post,
   Query,
+  Res,
 } from '@nestjs/common';
+import type { Response } from 'express';
+import { importNames, sendNameTemplate } from '../../../core/spreadsheet/name-sheet.js';
 import { ZodValidationPipe } from '../../../core/validation/zod-validation.pipe.js';
 import type { Actor } from '../../access/domain/actor.js';
 import { CurrentActor, RequirePermission } from '../../access/presentation/permissions.js';
@@ -51,6 +54,20 @@ export class WorksController {
   @Get('next-code')
   nextCode() {
     return this.peekCode.execute();
+  }
+
+  @RequirePermission('clients.create')
+  @Get('import-template')
+  async importTemplate(@Res() res: Response): Promise<void> {
+    await sendNameTemplate(res, 'works-import-template.xlsx', 'Works', 'TDS');
+  }
+
+  /** Excel import: each row goes through the normal create use case (code issued, audited). */
+  @RequirePermission('clients.create')
+  @Post('import')
+  @HttpCode(201)
+  importSheet(@Body() body: unknown, @CurrentActor() actor: Actor) {
+    return importNames(body, (name) => this.createType.execute(actor, { name }));
   }
 
   @RequirePermission('clients.create')
