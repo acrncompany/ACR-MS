@@ -23,6 +23,7 @@ import {
 } from '../../organization/domain/organization.use-cases.js';
 import { PositionRecord } from '../../organization/domain/organization.records.js';
 import { FindActiveUserIdsUseCase } from '../../user/domain/active-users.use-cases.js';
+import { CountUserWorksheetFootprintUseCase } from '../../worksheets/domain/worksheets.use-cases.js';
 import { NewStaff, StaffChanges, StaffListItem, StaffPage, StaffRecord } from './staff.records.js';
 import { StaffRepository } from './staff.repository.js';
 
@@ -329,6 +330,7 @@ export class DeleteStaffUseCase {
     private readonly staff: StaffRepository,
     private readonly scope: StaffScope,
     private readonly clientFootprint: CountUserClientFootprintUseCase,
+    private readonly worksheetFootprint: CountUserWorksheetFootprintUseCase,
     private readonly auditFootprint: CountAuditEntriesByUserUseCase,
     private readonly revokeSessions: RevokeUserSessionsUseCase,
   ) {}
@@ -337,14 +339,16 @@ export class DeleteStaffUseCase {
     const user = await this.scope.assertManageable(actor, id);
     if (id === actor.userId) throw new ForbiddenError('You cannot delete yourself');
 
-    const [reports, clients, audit] = await Promise.all([
+    const [reports, clients, sheets, audit] = await Promise.all([
       this.staff.countReports(id),
       this.clientFootprint.execute(id),
+      this.worksheetFootprint.execute(id),
       this.auditFootprint.execute(id),
     ]);
     const reasons = [
       reports ? `manages ${reports} ${reports === 1 ? 'person' : 'people'}` : null,
       clients ? 'is linked to clients' : null,
+      sheets ? 'is on work sheets' : null,
       audit ? 'has recorded activity' : null,
     ].filter((r): r is string => r !== null);
     if (reasons.length) {

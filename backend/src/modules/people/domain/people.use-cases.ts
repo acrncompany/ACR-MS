@@ -171,7 +171,7 @@ export class CreateHrPersonUseCase {
   async execute(actor: Actor, kind: PersonKind, input: NewPerson): Promise<HrPersonDetail> {
     await resolveLinks(this.people, input, null);
     return this.people.createPerson(kind, input, {
-      action: kind === 'employee' ? 'hr.employee.create' : 'hr.article.create',
+      action: `hr.${kind}.create`,
       userId: actor.userId,
       changes: auditChanges(input),
     });
@@ -250,7 +250,7 @@ export class UpdateHrPersonUseCase {
     }
     await resolveLinks(this.people, input, current);
     return this.people.updatePerson(kind, id, input, {
-      action: kind === 'employee' ? 'hr.employee.update' : 'hr.article.update',
+      action: `hr.${kind}.update`,
       userId: actor.userId,
       changes: auditChanges(input),
     });
@@ -274,7 +274,7 @@ export class DeleteHrPersonUseCase {
       throw new ForbiddenError('Deleting is disabled in production');
     }
     const keys = await this.people.hardDeletePerson(kind, id, {
-      action: kind === 'employee' ? 'hr.employee.delete' : 'hr.article.delete',
+      action: `hr.${kind}.delete`,
       userId: actor.userId,
       changes: { development: true },
     });

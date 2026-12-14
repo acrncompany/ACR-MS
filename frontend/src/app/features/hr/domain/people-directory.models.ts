@@ -24,8 +24,8 @@ export interface DesignationEntry {
 }
 export type DesignationInput = Omit<DesignationEntry, 'id' | 'code' | 'departmentName'>;
 
-/** Employees and articles share one profile; only the code series differs. */
-export type PersonKind = 'employee' | 'article';
+/** Employees, CA articles (`article`) and CMA articles (`cma`) share one profile. */
+export type PersonKind = 'employee' | 'article' | 'cma';
 
 export type Gender = 'MALE' | 'FEMALE' | 'OTHER';
 export type MaritalStatus = 'SINGLE' | 'MARRIED' | 'DIVORCED' | 'WIDOWED';
@@ -59,7 +59,7 @@ export interface PersonAddress {
   houseName: string;
   postOffice: string;
   district: string;
-  pinCode: string;
+  pinCode: number | null;
   state: string;
 }
 
@@ -157,5 +157,13 @@ export const ID_PROOF_LABELS: Record<IdProofType, string> = {
 
 export const PERSON_LABELS: Record<PersonKind, { singular: string; plural: string }> = {
   employee: { singular: 'employee', plural: 'Employees' },
-  article: { singular: 'article', plural: 'Articles' },
+  article: { singular: 'CA', plural: 'CA' },
+  cma: { singular: 'CMA', plural: 'CMA' },
+};
+
+/** Front-end routes of each kind: the list tab and the base of its new / :id / :id/edit pages. */
+export const PERSON_ROUTES: Record<PersonKind, { list: string; base: string }> = {
+  employee: { list: '/hr/people', base: '/hr/people/employees' },
+  article: { list: '/hr/people/ca', base: '/hr/people/ca' },
+  cma: { list: '/hr/people/cma', base: '/hr/people/cma' },
 };

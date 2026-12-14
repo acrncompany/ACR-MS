@@ -54,7 +54,6 @@ interface Row {
         <app-filter-select
           label="Status"
           allLabel="All"
-          [square]="true"
           [options]="statusOptions"
           [(value)]="status"
           (valueChange)="onFilter()"
@@ -62,21 +61,12 @@ interface Row {
         <app-filter-select
           label="Type"
           allLabel="All"
-          [square]="true"
           [options]="typeOptions"
           [(value)]="type"
           (valueChange)="onFilter()"
         />
       </ng-container>
     </app-data-page>
-  `,
-  styles: `
-    .new-client {
-      --mat-button-filled-container-shape: 0;
-      --mat-button-filled-horizontal-padding: 12px;
-      --mat-button-filled-container-color: var(--brand-deep);
-      --mat-button-filled-label-text-color: #ffffff;
-    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

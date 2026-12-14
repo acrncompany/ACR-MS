@@ -22,14 +22,14 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
       position: sticky;
       top: 0;
       z-index: 2;
-      padding: 0.25rem 0;
+      padding: 0.5rem 0 0.25rem;
       background: var(--mat-sys-surface);
       display: flex;
       align-items: flex-end;
       justify-content: space-between;
       gap: 1rem;
       flex-wrap: wrap;
-      margin-bottom: 1.25rem;
+      margin-bottom: 0.6rem;
     }
     h1 {
       margin: 0;

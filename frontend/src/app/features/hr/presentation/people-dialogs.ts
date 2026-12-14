@@ -1,3 +1,4 @@
+import { DialogActions } from '../../../shared/components/dialog-actions/dialog-actions';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -36,6 +37,7 @@ function previewCode(repo: PeopleDirectoryRepository, kind: DirectoryKind) {
 @Component({
   selector: 'app-department-dialog',
   imports: [
+    DialogActions,
     ReactiveFormsModule,
     MatButtonModule,
     MatDialogModule,
@@ -69,10 +71,7 @@ function previewCode(repo: PeopleDirectoryRepository, kind: DirectoryKind) {
           </mat-select>
         </mat-form-field>
       </mat-dialog-content>
-      <mat-dialog-actions align="end">
-        <button mat-button type="button" mat-dialog-close>Cancel</button>
-        <button mat-flat-button type="submit" [disabled]="form.invalid">Save</button>
-      </mat-dialog-actions>
+      <app-dialog-actions [disabled]="form.invalid" />
     </form>
   `,
   styles: DIALOG_STYLES,
@@ -102,6 +101,7 @@ export class DepartmentDialog {
 @Component({
   selector: 'app-designation-dialog',
   imports: [
+    DialogActions,
     ReactiveFormsModule,
     MatButtonModule,
     MatDialogModule,
@@ -147,10 +147,7 @@ export class DepartmentDialog {
           </mat-select>
         </mat-form-field>
       </mat-dialog-content>
-      <mat-dialog-actions align="end">
-        <button mat-button type="button" mat-dialog-close>Cancel</button>
-        <button mat-flat-button type="submit" [disabled]="form.invalid">Save</button>
-      </mat-dialog-actions>
+      <app-dialog-actions [disabled]="form.invalid" />
     </form>
   `,
   styles: DIALOG_STYLES,

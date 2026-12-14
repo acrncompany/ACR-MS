@@ -21,7 +21,8 @@ export interface HrDesignationRecord {
 }
 
 /** Employees and articles share one profile; they differ only in code series and table. */
-export type PersonKind = 'employee' | 'article';
+/** `article` = CA articles, `cma` = CMA articles (same table, told apart by category). */
+export type PersonKind = 'employee' | 'article' | 'cma';
 
 export type Gender = 'MALE' | 'FEMALE' | 'OTHER';
 export type MaritalStatus = 'SINGLE' | 'MARRIED' | 'DIVORCED' | 'WIDOWED';
@@ -34,7 +35,7 @@ export interface PersonAddress {
   houseName: string;
   postOffice: string;
   district: string;
-  pinCode: string;
+  pinCode: number | null;
   state: string;
 }
 

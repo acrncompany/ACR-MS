@@ -14,6 +14,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Observable, switchMap } from 'rxjs';
+import { FormActions } from '../../../shared/components/form-actions/form-actions';
 import { PageHeader } from '../../../shared/components/page-header/page-header';
 import { addDays, formatDate } from '../../../shared/utils/date';
 import { WorkSheet } from '../domain/worksheet.models';
@@ -43,6 +44,7 @@ type StepState = 'done' | 'current' | 'upcoming';
   imports: [
     MatButtonModule,
     MatCardModule,
+    FormActions,
     MatIconModule,
     PageHeader,
     RouterLink,
@@ -51,6 +53,7 @@ type StepState = 'done' | 'current' | 'upcoming';
   ],
   templateUrl: './worksheet-detail-page.html',
   styleUrl: './worksheet-detail-page.scss',
+  host: { class: 'form-page' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class WorksheetDetailPage {
@@ -131,7 +134,7 @@ export class WorksheetDetailPage {
                   : 'assignedTmId'
             ],
           );
-    if (stage.actor === 'any') return 'Open to anyone allowed to act at this stage';
+    if (stage.actor === 'any') return '';
     return person && person !== '—' ? `Waiting for ${person}` : 'Waiting for the next person';
   });
 
@@ -193,7 +196,7 @@ export class WorksheetDetailPage {
       .open(ActionDialog, {
         data: {
           workNo: sheet.workNo,
-          title: `${this.ctx.clientName(sheet.clientId)} · ${this.ctx.typeLabel(sheet.workTypeKey)}`,
+          title: `${this.ctx.clientName(sheet.clientId)} · ${this.ctx.worksLabel(sheet.workIds)}`,
           action,
           slotLabel,
           assignees: action.slot ? this.repo.assignees(action.slot) : [],

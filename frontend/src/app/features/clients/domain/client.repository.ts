@@ -7,7 +7,6 @@ import {
   ClientType,
   CredentialAuditEntry,
   CredentialKey,
-  RecurringRule,
 } from './client.models';
 
 export interface ClientQuery extends PageQuery {
@@ -61,9 +60,6 @@ export abstract class ClientRepository {
     value: string,
     worksheetId: string | null,
   ): Observable<void>;
-
-  /** Not available against the backend yet (recurring work belongs to the work sheet module). */
-  abstract updateRecurring(clientId: string, rules: RecurringRule[]): Observable<void>;
 
   abstract credentialAudit(clientId: string): Observable<CredentialAuditEntry[]>;
 }

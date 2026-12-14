@@ -41,19 +41,11 @@ const addressSchema = z
     houseName: text(150),
     postOffice: text(100),
     district: text(100),
-    pinCode: z
-      .union([
-        z.literal(''),
-        z
-          .string()
-          .trim()
-          .regex(/^[0-9]{4,10}$/, 'Digits only'),
-      ])
-      .default(''),
+    pinCode: z.number().int().min(1000).max(999999999).nullish().transform((v) => v ?? null),
     state: text(100),
   })
   .strict()
-  .default({ houseName: '', postOffice: '', district: '', pinCode: '', state: '' });
+  .default({ houseName: '', postOffice: '', district: '', pinCode: null, state: '' });
 
 const emergencyContactSchema = z
   .object({ name: text(100), relation: text(50), mobNo: text(20) })

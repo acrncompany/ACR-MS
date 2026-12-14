@@ -7,7 +7,7 @@
   overflow: hidden;
   padding: 0.5rem 0.8rem;
   border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 6px;
+  border-radius: 0;
   background: var(--card-gradient);
   box-shadow: var(--card-shadow);
   transition:
@@ -115,6 +115,13 @@
 .kpi__label {
   color: var(--kpi-label);
   font: var(--mat-sys-label-large);
+}
+
+:host(.kpi--count) .kpi__label {
+  overflow: hidden;
+  font: var(--mat-sys-label-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .kpi__value {

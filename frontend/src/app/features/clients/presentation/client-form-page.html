@@ -23,12 +23,7 @@
         <p class="hint">The type is fixed once the client is created.</p>
       }
     </div>
-    <a class="back-btn" mat-stroked-button [routerLink]="backLink()">
-      <mat-icon>arrow_back</mat-icon> Cancel
-    </a>
-    <button mat-flat-button type="submit" form="client-form" [disabled]="saving()">
-      <mat-icon>save</mat-icon> Save
-    </button>
+    <app-form-actions [cancelLink]="backLink()" formId="client-form" [saving]="saving()" />
   </app-page-header>
 
   @if (serverProblems().length) {
@@ -81,7 +76,7 @@
               <mat-error>Not a valid CIN, LLPIN or FRN</mat-error>
             }
           </mat-form-field>
-          <mat-form-field appearance="outline">
+          <mat-form-field appearance="outline" floatLabel="always">
             <mat-label>Date of incorporation / formation</mat-label>
             <input matInput [matDatepicker]="incorporated" formControlName="incorporationDate" />
             <mat-datepicker-toggle matIconSuffix [for]="incorporated" />
@@ -164,7 +159,7 @@
         </mat-form-field>
         <mat-form-field appearance="outline">
           <mat-label>PIN</mat-label>
-          <input matInput formControlName="pinCode" autocomplete="off" />
+          <input matInput type="number" min="0" formControlName="pinCode" autocomplete="off" />
           @if (form.controls.pinCode.invalid) {
             <mat-error>PIN is required</mat-error>
           }

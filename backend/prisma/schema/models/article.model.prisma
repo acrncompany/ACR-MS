@@ -2,28 +2,30 @@
 /// reporting manager is an employee. Independent of staff accounts (`users`). `code` is
 /// permanent: issued once, never reused.
 model Article {
-  id                       String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  tenantId                 String         @db.Uuid
+  id                       String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId                 String          @db.Uuid
   code                     String
+  /// CA (chartered accountancy) or CMA (cost and management accountancy) article: same table, same profile.
+  category                 ArticleCategory @default(CA)
   firstName                String
-  lastName                 String         @default("")
-  email                    String         @default("")
-  mobNo                    String         @default("")
-  dateOfJoining            DateTime       @db.Date
-  active                   Boolean        @default(true)
-  dateOfBirth              DateTime?      @db.Date
+  lastName                 String          @default("")
+  email                    String          @default("")
+  mobNo                    String          @default("")
+  dateOfJoining            DateTime        @db.Date
+  active                   Boolean         @default(true)
+  dateOfBirth              DateTime?       @db.Date
   gender                   Gender?
   maritalStatus            MaritalStatus?
   // Address
-  houseName                String         @default("")
-  postOffice               String         @default("")
-  district                 String         @default("")
-  pinCode                  String         @default("")
-  state                    String         @default("")
+  houseName                String          @default("")
+  postOffice               String          @default("")
+  district                 String          @default("")
+  pinCode                  Int?
+  state                    String          @default("")
   // Emergency contact
-  emergencyContactName     String         @default("")
-  emergencyContactRelation String         @default("")
-  emergencyMobNo           String         @default("")
+  emergencyContactName     String          @default("")
+  emergencyContactRelation String          @default("")
+  emergencyMobNo           String          @default("")
   // Documents: only the storage KEY is stored (never a URL), plus the original name and type.
   idProofType              IdProofType?
   idProofFileKey           String?
@@ -33,19 +35,19 @@ model Article {
   resumeFileName           String?
   resumeFileMime           String?
   // Bank details
-  bankAccountHolder        String         @default("")
-  bankName                 String         @default("")
-  bankAccountNumber        String         @default("")
-  bankIfsc                 String         @default("")
-  bankBranch               String         @default("")
+  bankAccountHolder        String          @default("")
+  bankName                 String          @default("")
+  bankAccountNumber        String          @default("")
+  bankIfsc                 String          @default("")
+  bankBranch               String          @default("")
   passbookFileKey          String?
   passbookFileName         String?
   passbookFileMime         String?
-  reportingManagerId       String?        @db.Uuid
-  createdAt                DateTime       @default(now()) @db.Timestamptz(3)
-  createdBy                String?        @db.Uuid
-  updatedAt                DateTime       @default(now()) @updatedAt @db.Timestamptz(3)
-  deletedAt                DateTime?      @db.Timestamptz(3)
+  reportingManagerId       String?         @db.Uuid
+  createdAt                DateTime        @default(now()) @db.Timestamptz(3)
+  createdBy                String?         @db.Uuid
+  updatedAt                DateTime        @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt                DateTime?       @db.Timestamptz(3)
 
   tenant              Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   reportingManager    Employee?        @relation("ArticleReporting", fields: [tenantId, reportingManagerId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
@@ -54,6 +56,7 @@ model Article {
   @@unique([tenantId, id])
   @@unique([tenantId, code])
   @@index([tenantId])
+  @@index([tenantId, category])
   @@index([tenantId, reportingManagerId])
   @@map("articles")
 }

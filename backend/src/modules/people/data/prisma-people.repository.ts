@@ -123,7 +123,7 @@ type PersonRow = {
   houseName: string;
   postOffice: string;
   district: string;
-  pinCode: string;
+  pinCode: number | null;
   state: string;
   emergencyContactName: string;
   emergencyContactRelation: string;
@@ -324,9 +324,20 @@ export class PrismaPeopleRepository extends PeopleRepository {
     return (kind === 'employee' ? tx.employee : tx.article) as PersonDelegate;
   }
 
+  /** CA and CMA share the articles table: the category keeps them apart. Employees: no filter. */
+  private scope(kind: PersonKind): { category?: 'CA' | 'CMA' } {
+    if (kind === 'employee') return {};
+    return { category: kind === 'cma' ? 'CMA' : 'CA' };
+  }
+
+  private entity(kind: PersonKind): string {
+    return kind === 'employee' ? 'hr_employee' : kind === 'cma' ? 'hr_cma' : 'hr_article';
+  }
+
   async listPeople(kind: PersonKind, query: PeopleQuery): Promise<PeoplePage<HrPersonRecord>> {
     const where = {
       deletedAt: null,
+      ...this.scope(kind),
       ...(query.q
         ? {
             OR: [
@@ -354,7 +365,7 @@ export class PrismaPeopleRepository extends PeopleRepository {
 
   async findPerson(kind: PersonKind, id: string): Promise<HrPersonDetail | null> {
     const row = await this.delegate(this.prisma.client, kind).findFirst({
-      where: { id, deletedAt: null },
+      where: { id, deletedAt: null, ...this.scope(kind) },
       select: PERSON_SELECT,
     });
     return row ? toPersonDetail(row) : null;
@@ -507,6 +518,7 @@ export class PrismaPeopleRepository extends PeopleRepository {
         const created = await this.delegate(tx, kind).create({
           data: {
             code,
+            ...this.scope(kind),
             ...personFields(input),
             createdBy: audit.userId,
           },
@@ -514,7 +526,7 @@ export class PrismaPeopleRepository extends PeopleRepository {
         });
         await this.audit.executeIn(tx, {
           ...audit,
-          entity: kind === 'employee' ? 'hr_employee' : 'hr_article',
+          entity: this.entity(kind),
           entityId: created.id,
           changes: { code, ...audit.changes },
         });
@@ -538,7 +550,7 @@ export class PrismaPeopleRepository extends PeopleRepository {
       return await this.prisma.tx(async (tx) => {
         const person = this.delegate(tx, kind);
         const before = await person.findFirst({
-          where: { id, deletedAt: null },
+          where: { id, deletedAt: null, ...this.scope(kind) },
           select: { id: true },
         });
         if (!before) throw new NotFoundError('Record not found');
@@ -560,16 +572,16 @@ export class PrismaPeopleRepository extends PeopleRepository {
           }
         }
         await person.updateMany({
-          where: { id, deletedAt: null },
+          where: { id, deletedAt: null, ...this.scope(kind) },
           data: { ...personFields(input), updatedAt: new Date() },
         });
         await this.audit.executeIn(tx, {
           ...audit,
-          entity: kind === 'employee' ? 'hr_employee' : 'hr_article',
+          entity: this.entity(kind),
           entityId: id,
         });
         const updated = await person.findFirst({
-          where: { id, deletedAt: null },
+          where: { id, deletedAt: null, ...this.scope(kind) },
           select: PERSON_SELECT,
         });
         if (!updated) throw new NotFoundError('Record not found');
@@ -588,7 +600,7 @@ export class PrismaPeopleRepository extends PeopleRepository {
       return await this.prisma.tx(async (tx) => {
         const person = this.delegate(tx, kind);
         const row = (await person.findFirst({
-          where: { id },
+          where: { id, ...this.scope(kind) },
           select: {
             id: true,
             code: true,
@@ -629,7 +641,7 @@ export class PrismaPeopleRepository extends PeopleRepository {
         });
         await this.audit.executeIn(tx, {
           ...audit,
-          entity: kind === 'employee' ? 'hr_employee' : 'hr_article',
+          entity: this.entity(kind),
           entityId: id,
           changes: { code: row.code, name: fullName(row), ...audit.changes },
         });
@@ -656,7 +668,7 @@ export class PrismaPeopleRepository extends PeopleRepository {
   ): Promise<PersonDocumentFile | null> {
     const cols = DOCUMENT_COLUMNS[docKind];
     const row = (await this.delegate(this.prisma.client, kind).findFirst({
-      where: { id, deletedAt: null },
+      where: { id, deletedAt: null, ...this.scope(kind) },
       select: { [cols.key]: true, [cols.name]: true, [cols.mime]: true },
     })) as Record<string, string | null> | null;
     const key = row?.[cols.key];
@@ -676,17 +688,17 @@ export class PrismaPeopleRepository extends PeopleRepository {
     return this.prisma.tx(async (tx) => {
       const person = this.delegate(tx, kind);
       const before = (await person.findFirst({
-        where: { id, deletedAt: null },
+        where: { id, deletedAt: null, ...this.scope(kind) },
         select: { [cols.key]: true },
       })) as Record<string, string | null> | null;
       if (!before) throw new NotFoundError('Record not found');
       await person.updateMany({
-        where: { id, deletedAt: null },
+        where: { id, deletedAt: null, ...this.scope(kind) },
         data: { [cols.key]: file.key, [cols.name]: file.fileName, [cols.mime]: file.mime },
       });
       await this.audit.executeIn(tx, {
         ...audit,
-        entity: kind === 'employee' ? 'hr_employee' : 'hr_article',
+        entity: this.entity(kind),
         entityId: id,
         // The file name and type only: never the file or its storage key.
         changes: { document: docKind, fileName: file.fileName, mime: file.mime },
@@ -710,7 +722,7 @@ export class PrismaPeopleRepository extends PeopleRepository {
   ): Promise<AdditionalDocumentInfo> {
     return this.prisma.tx(async (tx) => {
       const owner = await this.delegate(tx, kind).findFirst({
-        where: { id, deletedAt: null },
+        where: { id, deletedAt: null, ...this.scope(kind) },
         select: { id: true },
       });
       if (!owner) throw new NotFoundError('Record not found');
@@ -727,7 +739,7 @@ export class PrismaPeopleRepository extends PeopleRepository {
       });
       await this.audit.executeIn(tx, {
         ...audit,
-        entity: kind === 'employee' ? 'hr_employee' : 'hr_article',
+        entity: this.entity(kind),
         entityId: id,
         // The title and file name only: never the file or its storage key.
         changes: {

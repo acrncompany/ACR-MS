@@ -6,46 +6,46 @@
   </app-page-header>
 }
 
-<div class="top" [class.top--inline]="!title()">
-<ng-content select="[leading]" />
-@if (summary().length) {
-  <section class="summary">
-    @for (item of summary(); track item.label; let first = $first) {
-      <app-kpi-card
-        [featured]="first"
-        [countOnly]="true"
-        [label]="item.label"
-        [value]="item.value"
-        [icon]="item.icon ?? 'insights'"
-        [tone]="item.tone ?? 'green'"
-        [hint]="item.hint ?? ''"
-      />
-    }
-  </section>
-}
+<div class="top">
+  <ng-content select="[leading]" />
+  @if (summary().length) {
+    <section class="summary">
+      @for (item of summary(); track item.label; let first = $first) {
+        <app-kpi-card
+          [featured]="first"
+          [countOnly]="true"
+          [showLabel]="summaryLabels()"
+          [label]="item.label"
+          [value]="item.value"
+          [icon]="item.icon ?? 'insights'"
+          [tone]="item.tone ?? 'green'"
+          [hint]="item.hint ?? ''"
+        />
+      }
+    </section>
+  }
 
-<div class="toolbar">
-  <div class="toolbar__filters">
-    <app-filter-search [(value)]="search" [placeholder]="searchPlaceholder()" />
-    <ng-content select="[filters]" />
+  <div class="toolbar">
+    <div class="toolbar__filters">
+      <app-filter-search [(value)]="search" [placeholder]="searchPlaceholder()" />
+      <ng-content select="[filters]" />
+    </div>
+    <div class="toolbar__end">
+      @if (title()) {
+        <span class="count">
+          @if (loading()) {
+            Loading…
+          } @else if (serverSide()) {
+            {{ total() }} {{ total() === 1 ? 'record' : 'records' }}
+          } @else {
+            {{ matching() }} of {{ rows().length }} records
+          }
+        </span>
+      } @else {
+        <ng-container [ngTemplateOutlet]="actionsTpl" />
+      }
+    </div>
   </div>
-  <div class="toolbar__end">
-    @if (title()) {
-      <span class="count">
-        @if (loading()) {
-          Loading…
-        } @else if (serverSide()) {
-          {{ total() }} {{ total() === 1 ? 'record' : 'records' }}
-        } @else {
-          {{ matching() }} of {{ rows().length }} records
-        }
-      </span>
-    } @else {
-      <ng-container [ngTemplateOutlet]="actionsTpl" />
-    }
-  </div>
-</div>
-
 </div>
 
 @if (errorMessage(); as message) {
@@ -67,6 +67,7 @@
   (pageRequest)="onPage($event)"
   (matchingChange)="matching.set($event)"
   [clickableRows]="clickableRows()"
+  [getRowClass]="getRowClass()"
   (rowClick)="rowClick.emit($event)"
 />
 

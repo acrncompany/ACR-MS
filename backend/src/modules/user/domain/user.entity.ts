@@ -20,6 +20,15 @@ export interface LoginFailureResult {
   lockedUntil: Date | null;
 }
 
+/** Name and position of a user, for stamps, history and assignment lists. */
+export interface UserSummary {
+  id: string;
+  name: string;
+  positionName: string | null;
+  positionCode: string | null;
+  active: boolean;
+}
+
 /** A person who can be picked in a dropdown (assignment, client team, manager). */
 export interface ActiveUser {
   id: string;

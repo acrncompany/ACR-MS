@@ -1,3 +1,4 @@
+import { FormActions } from '../../../shared/components/form-actions/form-actions';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -20,13 +21,14 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDatepickerModule } from '@angular/material/datepicker';
+import { DateMask } from '../../../shared/utils/date-mask.directive';
 import { MAT_FORM_FIELD_DEFAULT_OPTIONS, MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatRadioModule } from '@angular/material/radio';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { toApiError } from '../../../core/http/api-error';
 import { PageHeader } from '../../../shared/components/page-header/page-header';
 import { dateToIso, isoToDate, provideDayFirstDatepicker } from '../../../shared/utils/date-picker';
@@ -69,19 +71,20 @@ function directorGroup(fb: NonNullableFormBuilder, d?: Director) {
 @Component({
   selector: 'app-client-form-page',
   imports: [
+    FormActions,
     ClientTypeIcon,
     ReactiveFormsModule,
     MatButtonModule,
     MatCardModule,
     MatCheckboxModule,
     MatDatepickerModule,
+    DateMask,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
     MatRadioModule,
     MatSelectModule,
     PageHeader,
-    RouterLink,
   ],
   providers: [
     provideDayFirstDatepicker(),
@@ -90,6 +93,7 @@ function directorGroup(fb: NonNullableFormBuilder, d?: Director) {
   ],
   templateUrl: './client-form-page.html',
   styleUrl: './client-form-page.scss',
+  host: { class: 'form-page' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ClientFormPage {
@@ -125,7 +129,11 @@ export class ClientFormPage {
       phone: ['', [Validators.required, Validators.pattern(PHONE)]],
       city: ['', Validators.required],
       district: ['', Validators.required],
-      pinCode: ['', Validators.required],
+      pinCode: this.fb.control<number | null>(null, [
+        Validators.required,
+        Validators.min(1000),
+        Validators.max(999999999),
+      ]),
       state: ['', Validators.required],
       country: ['', Validators.required],
       landmark: [''],
@@ -140,7 +148,7 @@ export class ClientFormPage {
   }
 
   protected readonly title = computed(() =>
-    this.existing() ? `Edit ${this.existing()?.name}` : 'New client',
+    this.existing() ? `Edit ${this.existing()?.name}` : 'New Client',
   );
   protected readonly badge = computed(() => this.existing()?.clientCode ?? '');
   protected readonly backLink = computed(() =>
@@ -256,7 +264,7 @@ export class ClientFormPage {
       phone: v.phone.trim(),
       city: v.city.trim(),
       district: v.district.trim(),
-      pinCode: v.pinCode.trim(),
+      pinCode: v.pinCode,
       state: v.state.trim(),
       country: v.country.trim(),
       landmark: v.landmark.trim(),

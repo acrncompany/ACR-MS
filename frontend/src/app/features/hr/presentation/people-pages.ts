@@ -26,6 +26,7 @@ import {
   DesignationInput,
   MAX_DOCUMENT_BYTES,
   PERSON_LABELS,
+  PERSON_ROUTES,
   PersonEntry,
   PersonKind,
 } from '../domain/people-directory.models';
@@ -33,15 +34,6 @@ import { PeopleDirectoryRepository } from '../domain/people-directory.repository
 import { ImportResultDialog } from './import-result-dialog';
 import { PagedList } from './paged-list';
 import { DepartmentDialog, DesignationDialog } from './people-dialogs';
-
-const NEW_BUTTON_STYLES = `
-  .new-item {
-    --mat-button-filled-container-shape: 0;
-    --mat-button-filled-horizontal-padding: 12px;
-    --mat-button-filled-container-color: var(--brand-deep);
-    --mat-button-filled-label-text-color: #ffffff;
-  }
-`;
 
 /** Employees or Articles (route data `kind`): the same list, columns and "new" page. */
 @Component({
@@ -91,7 +83,6 @@ const NEW_BUTTON_STYLES = `
       </ng-container>
     </app-data-page>
   `,
-  styles: NEW_BUTTON_STYLES,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PeoplePersonListPage {
@@ -103,8 +94,7 @@ export class PeoplePersonListPage {
   private readonly locale = inject(AppConfigService).config.locale.locale;
   protected readonly kind: PersonKind = this.route.snapshot.data['kind'];
   protected readonly labels = PERSON_LABELS[this.kind];
-  /** /hr/people (employees) or /hr/people/articles. */
-  private readonly base = this.kind === 'employee' ? '/hr/people/employees' : '/hr/people/articles';
+  private readonly base = PERSON_ROUTES[this.kind].base;
   private readonly session = inject(SessionService);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
@@ -191,7 +181,7 @@ export class PeoplePersonListPage {
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url;
-        link.download = `${this.kind === 'employee' ? 'employees' : 'articles'}-import-template.xlsx`;
+        link.download = `${this.kind === 'employee' ? 'employees' : this.kind === 'cma' ? 'cma' : 'articles'}-import-template.xlsx`;
         link.click();
         URL.revokeObjectURL(url);
       },
@@ -254,7 +244,6 @@ export class PeoplePersonListPage {
       </ng-container>
     </app-data-page>
   `,
-  styles: NEW_BUTTON_STYLES,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PeopleDesignationsPage {
@@ -327,7 +316,6 @@ export class PeopleDesignationsPage {
       </ng-container>
     </app-data-page>
   `,
-  styles: NEW_BUTTON_STYLES,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PeopleDepartmentsPage {

@@ -13,7 +13,7 @@ export type KpiTone = 'green' | 'blue' | 'amber' | 'red' | 'violet';
       <mat-icon>{{ icon() }}</mat-icon>
     </div>
     <div class="kpi__body">
-      @if (!countOnly()) {
+      @if (!countOnly() || showLabel()) {
         <div class="kpi__label">{{ label() }}</div>
       }
       <div class="kpi__value">{{ value() }}</div>
@@ -27,7 +27,8 @@ export type KpiTone = 'green' | 'blue' | 'amber' | 'red' | 'violet';
   `,
   styleUrl: './kpi-card.scss',
   host: {
-    '[class]': '"kpi kpi--" + tone() + (featured() ? " kpi--featured" : "") + (countOnly() ? " kpi--count" : "")',
+    '[class]':
+      '"kpi kpi--" + tone() + (featured() ? " kpi--featured" : "") + (countOnly() ? " kpi--count" : "")',
     // Count-only cards keep the label for screen readers and as a hover hint.
     '[attr.aria-label]': 'countOnly() ? label() + ": " + value() : null',
     '[attr.title]': 'countOnly() ? label() : null',
@@ -45,4 +46,6 @@ export class KpiCard {
   readonly featured = input(false);
   /** Show only the icon and the count (no label or hint text). */
   readonly countOnly = input(false);
+  /** With `countOnly`: still show the label, small, under the count (same card size). */
+  readonly showLabel = input(false);
 }

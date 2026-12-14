@@ -3,11 +3,17 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatIconModule } from '@angular/material/icon';
+import {
+  SearchSelect,
+  SearchSelectOption,
+} from '../../../shared/components/search-select/search-select';
+import { SearchMultiSelect } from '../../../shared/components/search-select/search-multi-select';
 import { formatDateTime } from '../../../shared/utils/date';
+import { AgentOption } from '../../agents/domain/agent.models';
 import { Client, clientAddressLine } from '../../clients/domain/client.models';
 import { Stamp, WorkSheet, WorkType } from '../domain/worksheet.models';
 import { SectionKey, WorkflowConfig } from '../domain/workflow.models';
-import { WsNumber, WsOption, WsSelect, WsText } from './ws-fields';
+import { NumberField, TextField } from '../../../shared/components/form-field/form-field';
 
 /**
  * All sections of the sheet as cards. `draft` is the working copy the form edits; `sheet` is
@@ -21,12 +27,14 @@ import { WsNumber, WsOption, WsSelect, WsText } from './ws-fields';
     MatCardModule,
     MatCheckboxModule,
     MatIconModule,
-    WsNumber,
-    WsSelect,
-    WsText,
+    SearchSelect,
+    SearchMultiSelect,
+    NumberField,
+    TextField,
   ],
   templateUrl: './worksheet-form.html',
   styleUrl: './worksheet-form.scss',
+  host: { class: 'form' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class WorksheetForm {
@@ -34,21 +42,20 @@ export class WorksheetForm {
   readonly sheet = input.required<WorkSheet>();
   readonly editable = input.required<Set<SectionKey>>();
   readonly clients = input.required<Client[]>();
+  readonly agents = input.required<AgentOption[]>();
   readonly workTypes = input.required<WorkType[]>();
   readonly workflow = input.required<WorkflowConfig>();
   readonly locale = input.required<string>();
   readonly names = input.required<(id: string | null) => string>();
 
-  protected readonly clientOptions = computed<WsOption[]>(() =>
-    this.clients()
-      // Deactivated clients are not offered for new work, but stay visible on their old sheets.
-      .filter((c) => c.active || c.id === this.draft().clientId)
-      .map((c) => ({ value: c.id, label: `${c.clientCode} · ${c.name}` })),
+  protected readonly agentOptions = computed<SearchSelectOption[]>(() =>
+    this.agents().map((a) => ({ value: a.id, label: `${a.code} · ${a.name}`, shortLabel: a.name })),
   );
-  protected readonly typeOptions = computed<WsOption[]>(() =>
+  protected readonly typeOptions = computed<SearchSelectOption[]>(() =>
     this.workTypes().map((t) => ({ value: t.key, label: t.label })),
   );
   protected readonly addressLine = clientAddressLine;
+
   protected readonly client = computed(() =>
     this.clients().find((c) => c.id === this.draft().clientId),
   );
@@ -59,11 +66,11 @@ export class WorksheetForm {
     this.options(this.workflow().lists.paymentModes),
   );
   protected readonly verifyModes = computed(() => this.options(this.workflow().lists.verifyModes));
-  protected readonly yesNo: WsOption[] = [
+  protected readonly yesNo: SearchSelectOption[] = [
     { value: 'yes', label: 'Yes' },
     { value: 'no', label: 'No' },
   ];
-  protected readonly taxKinds: WsOption[] = [
+  protected readonly taxKinds: SearchSelectOption[] = [
     { value: 'payable', label: 'Tax payable' },
     { value: 'refund', label: 'Refund' },
   ];
@@ -76,7 +83,7 @@ export class WorksheetForm {
     return this.editable().has(section);
   }
 
-  private options(values: string[]): WsOption[] {
+  private options(values: string[]): SearchSelectOption[] {
     return values.map((v) => ({ value: v, label: v }));
   }
 
@@ -91,15 +98,6 @@ export class WorksheetForm {
   }
 
   // ---- list editing (the draft is a plain mutable copy; the card re-renders on events)
-  protected addContact(): void {
-    this.draft().contacts.push({ name: '', phone: '', email: '' });
-  }
-  protected addRequirement(): void {
-    this.draft().requirements.push('');
-  }
-  protected addBill(): void {
-    this.draft().pendingBills.push({ ref: '', amount: null });
-  }
   protected addDocument(): void {
     this.draft().documents.push({ name: '', receivedOn: '' });
   }
@@ -111,9 +109,6 @@ export class WorksheetForm {
   }
   protected remove(list: unknown[], index: number): void {
     list.splice(index, 1);
-  }
-  protected setItem(list: string[], index: number, value: string): void {
-    list[index] = value;
   }
   protected setLocation(index: number, value: string): void {
     this.draft().completion.folderLocations[index] = value;

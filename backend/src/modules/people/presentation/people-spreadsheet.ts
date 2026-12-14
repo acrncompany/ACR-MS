@@ -15,7 +15,7 @@ export interface ImportRow {
   dateOfBirth?: string;
   gender?: string;
   maritalStatus?: string;
-  address: Record<string, string>;
+  address: Record<string, string | number | null>;
   emergencyContact: Record<string, string>;
   idProofType?: string;
   bank: Record<string, string>;
@@ -99,7 +99,7 @@ const COLUMNS: Column[] = [
     example: 'Ernakulam',
     set: (r, v) => (r.address['district'] = v),
   },
-  { header: 'Pin Code', width: 12, example: '682030', set: (r, v) => (r.address['pinCode'] = v) },
+  { header: 'Pin Code', width: 12, example: '682030', set: (r, v) => (r.address['pinCode'] = v.trim() ? Number(v) : null) },
   { header: 'State', width: 16, example: 'Kerala', set: (r, v) => (r.address['state'] = v) },
   {
     header: 'Emergency Contact Name',

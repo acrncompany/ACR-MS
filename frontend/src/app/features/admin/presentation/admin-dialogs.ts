@@ -1,7 +1,9 @@
+import { DialogActions } from '../../../shared/components/dialog-actions/dialog-actions';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDatepickerModule } from '@angular/material/datepicker';
+import { DateMask } from '../../../shared/utils/date-mask.directive';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -59,6 +61,7 @@ export interface DepartmentDialogResult {
 @Component({
   selector: 'app-department-dialog',
   imports: [
+    DialogActions,
     ReactiveFormsModule,
     MatButtonModule,
     MatDialogModule,
@@ -91,19 +94,8 @@ export interface DepartmentDialogResult {
           }
         </mat-form-field>
       </mat-dialog-content>
-      <mat-dialog-actions align="end">
-        <button mat-button type="button" mat-dialog-close>Cancel</button>
-        <button mat-flat-button type="submit" [disabled]="form.invalid">Save</button>
-      </mat-dialog-actions>
+      <app-dialog-actions [disabled]="form.invalid" />
     </form>
-  `,
-  styles: `
-    .fields {
-      display: flex;
-      flex-direction: column;
-      gap: 0.25rem;
-      width: min(28rem, 90vw);
-    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -153,6 +145,7 @@ export interface PositionDialogResult {
 @Component({
   selector: 'app-position-dialog',
   imports: [
+    DialogActions,
     ReactiveFormsModule,
     MatButtonModule,
     MatDialogModule,
@@ -221,19 +214,8 @@ export interface PositionDialogResult {
           </mat-select>
         </mat-form-field>
       </mat-dialog-content>
-      <mat-dialog-actions align="end">
-        <button mat-button type="button" mat-dialog-close>Cancel</button>
-        <button mat-flat-button type="submit" [disabled]="form.invalid">Save</button>
-      </mat-dialog-actions>
+      <app-dialog-actions [disabled]="form.invalid" />
     </form>
-  `,
-  styles: `
-    .fields {
-      display: flex;
-      flex-direction: column;
-      gap: 0.25rem;
-      width: min(30rem, 90vw);
-    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -302,9 +284,11 @@ export interface UserDialogResult {
 @Component({
   selector: 'app-user-dialog',
   imports: [
+    DialogActions,
     ReactiveFormsModule,
     MatButtonModule,
     MatDatepickerModule,
+    DateMask,
     MatDialogModule,
     MatFormFieldModule,
     MatInputModule,
@@ -420,29 +404,10 @@ export interface UserDialogResult {
           <p class="hint">The person must choose their own password at first sign-in.</p>
         }
       </mat-dialog-content>
-      <mat-dialog-actions align="end">
-        <button mat-button type="button" mat-dialog-close>Cancel</button>
-        <button mat-flat-button type="submit" [disabled]="form.invalid">Save</button>
-      </mat-dialog-actions>
+      <app-dialog-actions [disabled]="form.invalid" />
     </form>
   `,
   styles: `
-    .fields {
-      display: flex;
-      flex-direction: column;
-      gap: 0.25rem;
-      width: min(34rem, 90vw);
-    }
-    .pair {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 0.75rem;
-    }
-    @media (max-width: 600px) {
-      .pair {
-        grid-template-columns: 1fr;
-      }
-    }
     .pw {
       margin-top: 0.5rem;
     }

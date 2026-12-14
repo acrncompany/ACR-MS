@@ -142,6 +142,16 @@ export class SetClientActiveUseCase {
 }
 
 /** Part of the "has history" check before a person may be deleted. */
+/** The branch a client belongs to (work sheets take it over); null for an unknown client. */
+@Injectable()
+export class FindClientBranchUseCase {
+  constructor(private readonly clients: ClientsRepository) {}
+
+  execute(clientId: string): Promise<string | null> {
+    return this.clients.branchOf(clientId);
+  }
+}
+
 @Injectable()
 export class CountUserClientFootprintUseCase {
   constructor(private readonly clients: ClientsRepository) {}

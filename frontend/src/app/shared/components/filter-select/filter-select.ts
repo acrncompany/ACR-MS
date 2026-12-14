@@ -16,7 +16,6 @@ export interface FilterOption {
       type="button"
       class="filter-pill"
       [class.filter-pill--active]="!!value()"
-      [class.filter-pill--square]="square()"
       [matMenuTriggerFor]="menu"
       [attr.aria-label]="'Filter by ' + label()"
     >
@@ -38,9 +37,6 @@ export interface FilterOption {
     :host {
       display: inline-block;
     }
-    .filter-pill--square {
-      border-radius: 0;
-    }
     .selected {
       color: var(--mat-sys-primary);
       font-weight: 600;
@@ -52,8 +48,6 @@ export class FilterSelect {
   readonly label = input.required<string>();
   readonly options = input.required<FilterOption[]>();
   readonly value = model('');
-  /** Square corners instead of the rounded pill. */
-  readonly square = input(false);
   /** When set, the button reads "Label: <allLabel>" while no value is picked (e.g. "Status: All"). */
   readonly allLabel = input<string | null>(null);
 

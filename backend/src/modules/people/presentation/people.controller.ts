@@ -161,7 +161,7 @@ export class PeopleController {
 
   // ---------------------------------------------------------------- bulk import (Excel)
   /** Reads the sheet, validates every row with the create schema, then saves the valid ones. */
-  private async importSheet(actor: Actor, kind: 'employee' | 'article', body: unknown) {
+  private async importSheet(actor: Actor, kind: 'employee' | 'article' | 'cma', body: unknown) {
     if (!looksLikeXlsx(body)) {
       throw new ValidationError('Choose an Excel (.xlsx) file', 'FILE_TYPE_NOT_ALLOWED');
     }
@@ -226,6 +226,19 @@ export class PeopleController {
   @HttpCode(201)
   importArticles(@Body() body: unknown, @CurrentActor() actor: Actor) {
     return this.importSheet(actor, 'article', body);
+  }
+
+  @RequirePermission('hr.create')
+  @Get('cma/import-template')
+  async cmaTemplate(@Res() res: Response): Promise<void> {
+    await this.sendTemplate(res, 'cma-import-template.xlsx');
+  }
+
+  @RequirePermission('hr.create')
+  @Post('cma/import')
+  @HttpCode(201)
+  importCma(@Body() body: unknown, @CurrentActor() actor: Actor) {
+    return this.importSheet(actor, 'cma', body);
   }
 
   // ---------------------------------------------------------------- employees
@@ -423,5 +436,100 @@ export class PeopleController {
     @Res() res: Response,
   ): Promise<void> {
     send(res, await this.readExtra.execute('article', id, documentId));
+  }
+
+  // ---------------------------------------------------------------- CMA
+  @RequirePermission('hr.view')
+  @Get('cma')
+  cmaList(@Query(listQuery) query: ListPeopleQuery) {
+    return this.listPeople.execute('cma', query);
+  }
+
+  @RequirePermission('hr.create')
+  @Get('cma/next-code')
+  cmaCode() {
+    return this.peek.execute('cma');
+  }
+
+  @RequirePermission('hr.create')
+  @Post('cma')
+  @HttpCode(201)
+  addCma(
+    @Body(new ZodValidationPipe(createPersonSchema)) body: CreatePersonDto,
+    @CurrentActor() actor: Actor,
+  ) {
+    return this.createPerson.execute(actor, 'cma', body);
+  }
+
+  @RequirePermission('hr.view')
+  @Get('cma/:id')
+  cma(@Param('id', ParseUUIDPipe) id: string) {
+    return this.getPerson.execute('cma', id);
+  }
+
+  @RequirePermission('hr.edit')
+  @Put('cma/:id')
+  editCma(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(createPersonSchema)) body: CreatePersonDto,
+    @CurrentActor() actor: Actor,
+  ) {
+    return this.updatePerson.execute(actor, 'cma', id, body);
+  }
+
+  /** DEVELOPMENT ONLY (refused in production): deletes the record for good. */
+  @RequirePermission('hr.edit')
+  @Delete('cma/:id')
+  @HttpCode(204)
+  async removeCma(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentActor() actor: Actor,
+  ): Promise<void> {
+    await this.deletePerson.execute(actor, 'cma', id);
+  }
+
+  @RequirePermission('hr.create')
+  @Post('cma/:id/documents/:document')
+  @HttpCode(201)
+  uploadCmaDocument(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('document', documentKind) document: PersonDocumentKind,
+    @Query(uploadQuery) query: UploadQuery,
+    @Body() body: unknown,
+    @CurrentActor() actor: Actor,
+  ) {
+    return this.uploadDocument.execute(actor, 'cma', id, document, query.fileName, body);
+  }
+
+  @RequirePermission('hr.view')
+  @Get('cma/:id/documents/:document')
+  async cmaDocument(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('document', documentKind) document: PersonDocumentKind,
+    @Res() res: Response,
+  ): Promise<void> {
+    send(res, await this.readDocument.execute('cma', id, document));
+  }
+
+  @RequirePermission('hr.create')
+  @Post('cma/:id/additional-documents')
+  @HttpCode(201)
+  addAdditionalCmaDocument(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query(uploadQuery) query: UploadQuery,
+    @Body() body: unknown,
+    @CurrentActor() actor: Actor,
+  ) {
+    return this.addExtra.execute(actor, 'cma', id, query.title, query.fileName, body);
+  }
+
+  @RequirePermission('hr.view')
+  @Get('cma/:id/additional-documents/:documentId')
+  async additionalCmaDocument(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('documentId', ParseUUIDPipe) documentId: string,
+    @Res() res: Response,
+  ): Promise<void> {
+    send(res, await this.readExtra.execute('cma', id, documentId));
   }
 }

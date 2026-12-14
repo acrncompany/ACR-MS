@@ -43,6 +43,7 @@ export const ROLES: {
       users: ['view', 'create', 'edit', 'deactivate', 'reset_password'],
       worksheet: ['view', 'assign', 'approve', 'reassign', 'retarget'],
       audit: ['view'],
+      settings: ['view', 'edit'],
     }),
   },
   {

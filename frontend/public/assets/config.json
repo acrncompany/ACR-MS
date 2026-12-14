@@ -6,6 +6,9 @@
     "organization",
     "organisationTypes",
     "works",
+    "agents",
+    "worksheets",
+    "codeFormats",
     "people"
   ],
   "branding": {

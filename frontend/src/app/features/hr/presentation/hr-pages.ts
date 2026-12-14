@@ -17,9 +17,7 @@ import { HrRepository } from '../domain/hr.repository';
 @Component({
   selector: 'app-attendance-page',
   imports: [DataPage],
-  template: `
-    <app-data-page [summary]="summary()" [columns]="columns" [rows]="rows()" />
-  `,
+  template: ` <app-data-page [summary]="summary()" [columns]="columns" [rows]="rows()" /> `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AttendancePage {
@@ -64,13 +62,7 @@ export class AttendancePage {
 @Component({
   selector: 'app-leave-page',
   imports: [DataPage],
-  template: `
-    <app-data-page
-      [summary]="summary()"
-      [columns]="columns()"
-      [rows]="rows()"
-    />
-  `,
+  template: ` <app-data-page [summary]="summary()" [columns]="columns()" [rows]="rows()" /> `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LeavePage {

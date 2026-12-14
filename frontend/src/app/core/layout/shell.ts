@@ -1,3 +1,4 @@
+import { CdkScrollable } from '@angular/cdk/scrolling';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -8,7 +9,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { AppConfigService } from '../config/app-config.service';
 import { homeRoute } from '../auth/auth.guard';
@@ -16,15 +17,15 @@ import { AuthService } from '../auth/auth.service';
 import { SessionService } from '../auth/session.service';
 import { ThemeService } from '../theme/theme.service';
 import { BodyLoader } from '../../shared/components/body-loader/body-loader';
-import { NAV_ITEMS, canSeeNavItem } from './nav-items';
+import { NAV_ITEMS, NavItem, canSeeNavItem } from './nav-items';
 
 @Component({
   selector: 'app-shell',
   imports: [
+    CdkScrollable,
     BodyLoader,
     RouterOutlet,
     RouterLink,
-    RouterLinkActive,
     MatButtonModule,
     MatDividerModule,
     MatIconModule,
@@ -66,6 +67,13 @@ export class Shell {
     ),
     { initialValue: this.router.url.split('?')[0] },
   );
+  /** A sidebar item is active on its own page and on every page below its path. */
+  protected isActive(item: NavItem): boolean {
+    const url = this.url();
+    const base = item.activePrefix ?? item.route;
+    return url === base || url.startsWith(base + '/');
+  }
+
   /** The welcome banner shows on each role's landing page. */
   protected readonly showWelcome = computed(() => {
     this.user();

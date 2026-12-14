@@ -1,5 +1,4 @@
-import { WorkType } from '../domain/worksheet.models';
-import { WorkflowConfig } from '../domain/workflow.models';
+import { WorkflowConfig } from './worksheet.types.js';
 
 export const DELIVERY_MODES = ['By hand', 'Courier', 'Email', 'Portal download'];
 export const PAYMENT_MODES = ['Cash', 'Cheque', 'UPI', 'NEFT / RTGS', 'Net banking'];
@@ -10,21 +9,31 @@ export const VERIFY_MODES = [
   'ITR-V by post',
 ];
 
+/** Default documentation checklist copied onto every new sheet. */
+export const DOCUMENTATION_CHECKLIST: string[] = [
+  'Working papers filed',
+  'Client documents scanned',
+  'Acknowledgement / receipt attached',
+  'Computation sheet signed',
+];
+
 /**
- * MOCK workflow definition. The real one will be served by the backend and will change, so the
- * UI and the engine only ever read this shape: stages, their order, who may act (permission)
- * and where each action leads. Rework/reject targets are plain `to` stage keys.
+ * THE work sheet workflow, served to the frontend by `GET /worksheets/workflow` and enforced by
+ * the engine on every request. The UI and the engine only read this shape: stages, their order,
+ * who may act (permission) and where each action leads. Rework/reject targets are `to` keys.
+ * Later it can move to a per-tenant table without changing the engine.
  */
 export const WORKFLOW_CONFIG: WorkflowConfig = {
   lists: { deliveryModes: DELIVERY_MODES, paymentModes: PAYMENT_MODES, verifyModes: VERIFY_MODES },
   firstStage: 'intake',
   closedStage: 'closed',
+  checklist: DOCUMENTATION_CHECKLIST,
   reassignPermission: 'worksheet.reassign',
   retargetPermission: 'worksheet.retarget',
   slots: [
-    { slot: 'ops', label: 'Operations Manager', roleId: 'r-ops' },
-    { slot: 'tl', label: 'Team Lead', roleId: 'r-fo' },
-    { slot: 'tm', label: 'Team Member', roleId: 'r-fe' },
+    { slot: 'ops', label: 'Operations Manager', positionCodes: ['OPS_MGR'] },
+    { slot: 'tl', label: 'Team Lead', positionCodes: ['FIN_OFFICER'] },
+    { slot: 'tm', label: 'Team Member', positionCodes: ['FIN_EXEC'] },
   ],
   stages: [
     {
@@ -45,8 +54,7 @@ export const WORKFLOW_CONFIG: WorkflowConfig = {
           to: 'approval',
           requires: [
             { path: 'clientId', label: 'Client' },
-            { path: 'workTypeKey', label: 'Nature of work' },
-            { path: 'period', label: 'Period / year' },
+            { path: 'workIds', label: 'Nature of work' },
             { path: 'receivedDate', label: 'Received date' },
           ],
         },
@@ -268,21 +276,3 @@ export const WORKFLOW_CONFIG: WorkflowConfig = {
     },
   ],
 };
-
-export const WORK_TYPES: WorkType[] = [
-  { key: 'monthly-retainership', label: 'Monthly Retainership', periodKind: 'month' },
-  { key: 'gst-filing', label: 'GST Filing', periodKind: 'month' },
-  { key: 'itr-filing', label: 'ITR Filing', periodKind: 'fy' },
-  { key: 'tds', label: 'TDS', periodKind: 'quarter' },
-  { key: 'audit', label: 'Audit', periodKind: 'fy' },
-  { key: 'roc', label: 'ROC', periodKind: 'fy' },
-  { key: 'others', label: 'Others', periodKind: 'text' },
-];
-
-/** Default documentation checklist copied onto every new sheet. */
-export const DOCUMENTATION_CHECKLIST: string[] = [
-  'Working papers filed',
-  'Client documents scanned',
-  'Acknowledgement / receipt attached',
-  'Computation sheet signed',
-];

@@ -68,7 +68,7 @@ const commonFields = {
   name: z.string().trim().min(1).max(200),
   city: requiredText('City', 100),
   district: requiredText('District', 100),
-  pinCode: requiredText('PIN', 20),
+  pinCode: z.number({ message: 'PIN is required' }).int().min(1000).max(999999999),
   state: requiredText('State', 100),
   country: requiredText('Country', 100),
   landmark: optionalText(200),

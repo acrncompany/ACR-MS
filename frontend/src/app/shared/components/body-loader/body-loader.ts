@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, effect, inject, signal, untracked } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { LoadingService } from '../../../core/http/loading.service';
 
 const SHOW_DELAY_MS = 150; // quick calls never flash the loader

@@ -43,14 +43,6 @@ export interface ClientReferenceData {
   laws: ApplicableLaw[];
 }
 
-export type RecurringFrequency = 'monthly' | 'quarterly';
-
-/** Work of this type is generated automatically for the client once per period. */
-export interface RecurringRule {
-  workTypeKey: string;
-  frequency: RecurringFrequency;
-}
-
 /**
  * Portal credential fields. Secrets belong to the CLIENT (not to any work sheet) so recurring
  * sheets never duplicate them. They are never part of `Client`; they are read one at a time
@@ -286,7 +278,7 @@ export interface ClientInput {
   name: string;
   city: string;
   district: string;
-  pinCode: string;
+  pinCode: number | null;
   state: string;
   country: string;
   landmark: string;
@@ -321,7 +313,6 @@ export interface Client extends ClientInput {
   active: boolean;
   /** Once true the client can only be deactivated, never deleted. */
   hasWorksheets: boolean;
-  recurring: RecurringRule[];
   /** Which credential fields have a value stored (never the values themselves). */
   credentialsSet: CredentialKey[];
   /** The stored user IDs, in plain text by key. Passwords are never part of it. */

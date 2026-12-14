@@ -36,6 +36,12 @@ model User {
   roles        UserRole[]
   sessions     Session[]
   auditLogs    AuditLog[]
+  workSheetsCreated    WorkSheet[]        @relation("WorkSheetCreator")
+  workSheetsAssignedBy WorkSheet[]        @relation("WorkSheetAssignedBy")
+  workSheetsAsOps      WorkSheet[]        @relation("WorkSheetOps")
+  workSheetsAsTl       WorkSheet[]        @relation("WorkSheetTl")
+  workSheetsAsTm       WorkSheet[]        @relation("WorkSheetTm")
+  workSheetHistory     WorkSheetHistory[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, employeeCode])

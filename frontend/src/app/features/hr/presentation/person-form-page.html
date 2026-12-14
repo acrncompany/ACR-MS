@@ -1,8 +1,8 @@
-<app-page-header [title]="(editing ? 'Edit ' : 'New ') + labels.singular" [badge]="code() ?? ''">
-  <a class="back-btn" mat-stroked-button [routerLink]="cancelLink"> <mat-icon>arrow_back</mat-icon> Cancel </a>
-  <button mat-flat-button type="submit" form="person-form" [disabled]="saving()">
-    <mat-icon>save</mat-icon> Save
-  </button>
+<app-page-header
+  [title]="(editing ? 'Edit ' : 'New ') + (kind === 'employee' ? 'Employee' : labels.singular)"
+  [badge]="code() ?? ''"
+>
+  <app-form-actions [cancelLink]="cancelLink" formId="person-form" [saving]="saving()" />
 </app-page-header>
 
 @if (serverError(); as message) {
@@ -87,16 +87,16 @@
           <mat-error>Enter a valid date as dd/MM/yyyy</mat-error>
         }
       </mat-form-field>
-      <div class="choice" role="group" aria-labelledby="gender-label">
-        <span class="choice-label" id="gender-label">Gender</span>
+      <div class="choice field-box" role="group" aria-labelledby="gender-label">
+        <span class="field-box__label" id="gender-label">Gender</span>
         <mat-radio-group formControlName="gender" aria-labelledby="gender-label">
           @for (g of genders; track g[0]) {
             <mat-radio-button [value]="g[0]">{{ g[1] }}</mat-radio-button>
           }
         </mat-radio-group>
       </div>
-      <div class="choice" role="group" aria-labelledby="marital-label">
-        <span class="choice-label" id="marital-label">Marital status</span>
+      <div class="choice field-box" role="group" aria-labelledby="marital-label">
+        <span class="field-box__label" id="marital-label">Marital status</span>
         <mat-radio-group formControlName="maritalStatus" aria-labelledby="marital-label">
           @for (m of maritalStatuses; track m[0]) {
             <mat-radio-button [value]="m[0]">{{ m[1] }}</mat-radio-button>
@@ -123,7 +123,7 @@
       </mat-form-field>
       <mat-form-field appearance="outline">
         <mat-label>Pin code</mat-label>
-        <input matInput formControlName="pinCode" maxlength="10" autocomplete="off" />
+        <input matInput type="number" min="0" formControlName="pinCode" autocomplete="off" />
         @if (form.controls.pinCode.invalid) {
           <mat-error>Digits only</mat-error>
         }

@@ -18,7 +18,7 @@ export interface ClientRecord {
   name: string;
   city: string | null;
   district: string | null;
-  pinCode: string | null;
+  pinCode: number | null;
   state: string | null;
   country: string | null;
   landmark: string | null;
@@ -51,7 +51,7 @@ interface ClientWriteBase {
   name: string;
   city: string | null;
   district: string | null;
-  pinCode: string | null;
+  pinCode: number | null;
   state: string | null;
   country: string | null;
   landmark: string | null;

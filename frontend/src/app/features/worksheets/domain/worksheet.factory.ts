@@ -16,7 +16,7 @@ export function emptySheet(
     receivedDate,
     assignDate: '',
     targetDate: '',
-    reference: '',
+    agentId: '',
     mobile: '',
     others: '',
     contacts: [],
@@ -25,9 +25,7 @@ export function emptySheet(
     assignedTlId: null,
     assignedTmId: null,
     clientId: '',
-    workTypeKey: '',
-    period: '',
-    score: null,
+    workIds: [],
     requirements: [],
     pendingBills: [],
     documents: [],
@@ -71,18 +69,8 @@ export function emptySheet(
       receiptDate: '',
       receiptMode: '',
     },
-    recurringKey: '',
     reworkCount: 0,
     closedAt: '',
     history: [],
   };
-}
-
-/** Next number of the form WS-2026-0001 for the given year. */
-export function nextWorkNo(existing: readonly WorkSheet[], year: number): string {
-  const prefix = `WS-${year}-`;
-  const highest = existing
-    .filter((s) => s.workNo.startsWith(prefix))
-    .reduce((max, s) => Math.max(max, Number(s.workNo.slice(prefix.length)) || 0), 0);
-  return `${prefix}${String(highest + 1).padStart(4, '0')}`;
 }

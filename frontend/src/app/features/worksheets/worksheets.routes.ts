@@ -19,6 +19,13 @@ export const WORKSHEETS_ROUTES: Routes = [
           import('./presentation/worksheet-list-page').then((m) => m.WorksheetListPage),
       },
       {
+        path: 'new',
+        canActivate: [permissionGuard],
+        data: { permission: 'worksheet.create' },
+        loadComponent: () =>
+          import('./presentation/worksheet-create-page').then((m) => m.WorksheetCreatePage),
+      },
+      {
         path: ':id',
         ...guard,
         loadComponent: () =>

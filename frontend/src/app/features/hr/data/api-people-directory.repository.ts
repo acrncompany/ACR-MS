@@ -26,6 +26,7 @@ const PATHS: Record<DirectoryKind, string> = {
   designation: 'designations',
   employee: 'employees',
   article: 'articles',
+  cma: 'cma',
 };
 
 @Injectable()

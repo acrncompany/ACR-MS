@@ -202,10 +202,10 @@ mat-card.mat-mdc-card {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  height: 2rem;
-  padding: 0 0.55rem 0 0.75rem;
+  height: 34px;
+  padding: 0 0.7rem 0 0.95rem;
   border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 8px;
+  border-radius: 0;
   background: var(--mat-sys-surface-container-lowest);
   color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-label-medium);
@@ -238,11 +238,33 @@ mat-card.mat-mdc-card {
     color: var(--mat-sys-on-primary-container);
   }
 
+  // Search box: input on the left, a square green icon block on the right.
   &--search {
     width: min(16rem, 100%);
-    padding: 0 0.6rem;
-    border-radius: 0;
+    padding: 0 0 0 0.85rem;
+    gap: 0.5rem;
+    background: #fff;
     cursor: text;
+
+    .filter-pill__go {
+      display: grid;
+      flex: none;
+      place-items: center;
+      align-self: stretch;
+      width: 34px;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: var(--mat-sys-primary);
+      color: var(--mat-sys-on-primary);
+      cursor: pointer;
+
+      .mat-icon {
+        width: 0.9rem;
+        height: 0.9rem;
+        font-size: 0.9rem;
+      }
+    }
 
     input {
       flex: 1;
@@ -407,14 +429,6 @@ mat-card.mat-mdc-card {
   max-height: none !important;
   overflow: visible !important;
   padding: 1.75rem 1.5rem 1rem !important;
-
-  // Shorter fields.
-  .mat-mdc-form-field {
-    --mat-form-field-container-height: 40px;
-    --mat-form-field-container-vertical-padding: 8px;
-    --mat-form-field-filled-with-label-container-padding-top: 16px;
-    --mat-form-field-filled-with-label-container-padding-bottom: 4px;
-  }
 }
 
 .mat-mdc-dialog-actions {
@@ -434,19 +448,291 @@ mat-card.mat-mdc-card {
   }
 }
 
-// Material 3 buttons and fields get a softer, rounder look.
-.mat-mdc-unelevated-button,
-.mat-mdc-outlined-button {
-  --mat-button-filled-container-shape: 12px;
-  --mat-button-outlined-container-shape: 12px;
+// EVERY button is square, everywhere (dialog bodies, forms, pages).
+.mat-mdc-button-base {
+  --mat-button-filled-container-shape: 0;
+  --mat-button-outlined-container-shape: 0;
+  --mat-button-text-container-shape: 0;
+  --mat-button-protected-container-shape: 0;
+  border-radius: 0;
 }
 
-// Listing pages: the action buttons (Template, Import Excel, New) are square.
+// Listing pages: the action buttons (Template, Import Excel, New) are square, and the filled
+// one ("New") uses the brand colour. ONE place for every list; pages add no button styles.
 app-data-page .mat-mdc-button-base {
   --mat-button-filled-container-shape: 0;
   --mat-button-outlined-container-shape: 0;
   --mat-button-text-container-shape: 0;
   border-radius: 0;
+}
+app-data-page .mat-mdc-outlined-button {
+  --mat-button-outlined-horizontal-padding: 12px;
+}
+app-data-page .mat-mdc-unelevated-button {
+  --mat-button-filled-horizontal-padding: 12px;
+  --mat-button-filled-container-color: var(--brand-deep);
+  --mat-button-filled-label-text-color: #ffffff;
+}
+
+// Buttons in the page header bar (Cancel / Save / Add ...): square on EVERY page.
+app-page-header .mat-mdc-button-base {
+  --mat-button-filled-container-shape: 0;
+  --mat-button-outlined-container-shape: 0;
+  --mat-button-text-container-shape: 0;
+  border-radius: 0;
+}
+
+// ONE look for every form field, in dialogs and on form pages: same height, same text size.
+.mat-mdc-form-field {
+  --mat-form-field-container-height: 44px;
+  --mat-form-field-container-vertical-padding: 10px;
+  --mat-form-field-outlined-label-text-size: 0.875rem;
+  font-size: 0.875rem;
+}
+
+// ONE date field look: dd/MM/yyyy inside, small calendar button as a solid green block at the right
+// end, full height of the field (every Material datepicker toggle).
+.mat-mdc-form-field-icon-suffix:has(.mat-datepicker-toggle) {
+  align-self: stretch;
+  padding: 0;
+}
+
+.mat-datepicker-toggle {
+  display: block;
+  height: 100%;
+
+  .mat-mdc-icon-button.mat-mdc-button-base {
+    --mat-icon-button-state-layer-size: var(--mat-form-field-container-height, 44px);
+    width: var(--mat-form-field-container-height, 44px);
+    height: var(--mat-form-field-container-height, 44px);
+    padding: 0;
+    border-radius: 0;
+    background: var(--mat-sys-primary);
+    color: var(--mat-sys-on-primary);
+    transition: background-color 150ms ease;
+
+    &:hover:not([disabled]),
+    &:focus-visible:not([disabled]) {
+      background: color-mix(in srgb, var(--mat-sys-primary) 70%, black);
+      cursor: pointer;
+    }
+  }
+
+  .mat-icon {
+    width: 0.9rem;
+    height: 0.9rem;
+    font-size: 0.9rem;
+  }
+}
+
+// Dialog form body: fields stacked, full width.
+.mat-mdc-dialog-content.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: min(28rem, 90vw);
+
+  .mat-mdc-form-field {
+    width: 100%;
+  }
+
+  .pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+  }
+}
+
+@media (max-width: 600px) {
+  .mat-mdc-dialog-content.fields .pair {
+    grid-template-columns: 1fr;
+  }
+}
+
+// A non-text control in a form row (radio group, file picker) in a field-sized row, so it lines
+// up with the text fields next to it: same 44px height, label inside, NO border.
+.field-box {
+  display: flex;
+  box-sizing: border-box;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+  padding: 0 15px;
+  font-size: 0.875rem;
+}
+.field-box__label {
+  flex: none;
+  color: var(--mat-sys-on-surface);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+// Full-page forms (client, employee/article): add class `form-page` to the page host.
+.form-page {
+  display: block;
+
+  .form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+
+    .mat-mdc-form-field {
+      width: 100%;
+      position: relative;
+    }
+
+    // Hint / error text floats in the gap under the field: it never pushes the next row down.
+    .mat-mdc-form-field-subscript-wrapper {
+      position: absolute;
+      top: calc(100% - 3px);
+      left: 0;
+      right: 0;
+      z-index: 1;
+    }
+    .mat-mdc-form-field-error-wrapper,
+    .mat-mdc-form-field-hint-wrapper {
+      padding: 0 15px;
+      line-height: 1;
+    }
+    .mat-mdc-form-field-error,
+    .mat-mdc-form-field-hint {
+      font-size: 0.72rem;
+      line-height: 1;
+    }
+  }
+
+  .card {
+    --mat-card-outlined-container-shape: 0;
+    border-radius: 0;
+    padding: 1rem 1.25rem;
+  }
+
+  h2 {
+    margin: 0 0 0.5rem;
+    font: var(--mat-sys-title-medium);
+  }
+
+  .problems {
+    margin-bottom: 1rem;
+    padding: 0.75rem 1rem;
+    border-radius: 12px;
+    background: var(--mat-sys-error-container);
+    color: var(--mat-sys-on-error-container);
+
+    ul {
+      margin: 0.25rem 0 0;
+      padding-left: 1.2rem;
+    }
+  }
+
+  .hint {
+    margin: 0 0 0.75rem;
+    color: var(--mat-sys-on-surface-variant);
+    font: var(--mat-sys-body-small);
+  }
+
+  .error {
+    margin: 0;
+    color: var(--mat-sys-error);
+    font: var(--mat-sys-body-small);
+  }
+
+  .grid {
+    display: grid;
+    // Items keep their own height: a field never stretches to a taller neighbour in its row
+    // (radio groups, file pickers), so every field is the same height.
+    align-items: start;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 1rem;
+    row-gap: 1.1rem;
+  }
+
+  // Denser variant: 4 fields per row, slightly smaller fields (work sheet form).
+  .grid--4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    column-gap: 0.85rem;
+    row-gap: 0.9rem;
+
+    .mat-mdc-form-field {
+      --mat-form-field-container-height: 40px;
+      --mat-form-field-container-vertical-padding: 8px;
+      --mat-form-field-outlined-label-text-size: 0.8125rem;
+      font-size: 0.8125rem;
+    }
+  }
+
+  // ONE radio look on every full-page form (client type, gender, marital status): small circle,
+  // no halo after a click.
+  .mat-mdc-radio-group {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+  }
+
+  .mat-mdc-radio-button {
+    --mat-radio-ripple-color: transparent;
+    --mat-radio-state-layer-size: 16px;
+
+    .mdc-radio::before,
+    .mdc-radio::after,
+    .mdc-radio .mat-mdc-radio-ripple,
+    .mdc-radio .mat-ripple-element,
+    .mdc-radio .mdc-radio__background::before {
+      display: none !important;
+    }
+
+    .mdc-radio {
+      width: 16px;
+      height: 16px;
+      padding: 0;
+    }
+
+    .mdc-radio .mdc-radio__background {
+      transform: scale(0.8);
+      transform-origin: top left;
+    }
+
+    .mdc-form-field > label {
+      padding-left: 6px;
+      font-size: 0.8125rem;
+    }
+  }
+
+  .span-2 {
+    grid-column: span 2;
+  }
+
+  .span-3 {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 1100px) {
+  .form-page .grid.grid--4 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .form-page .grid,
+  .form-page .grid.grid--4 {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .form-page .grid,
+  .form-page .grid.grid--4 {
+    grid-template-columns: 1fr;
+  }
+
+  .form-page .span-2,
+  .form-page .span-3 {
+    grid-column: auto;
+  }
 }
 
 // A routed list page (one that shows an <app-data-page>) fills the shell's content area, so its
@@ -502,11 +788,28 @@ app-data-page .mat-mdc-button-base {
 // Fields with a prefix / suffix icon keep Material's own spacing on that side.
 .mat-mdc-form-field:not(.mat-mdc-form-field-has-icon-prefix)
   .mat-mdc-text-field-wrapper.mdc-text-field--outlined {
-  padding-left: 12px;
+  padding-left: 15px;
 }
 .mat-mdc-form-field:not(.mat-mdc-form-field-has-icon-suffix)
   .mat-mdc-text-field-wrapper.mdc-text-field--outlined {
-  padding-right: 12px;
+  padding-right: 15px;
+}
+
+// Label (placeholder) position. Resting: inside the field, 15px from the edge (aligned with the
+// typed text). Floating (focus / has value): slides ~6px further left, up on the border line.
+// The outline's leading piece ends where the label starts, so it is the floating position.
+.mat-mdc-form-field .mdc-text-field--outlined .mdc-notched-outline .mdc-notched-outline__leading {
+  width: 8px;
+}
+.mat-mdc-form-field .mdc-text-field--outlined .mdc-floating-label {
+  left: 7px;
+  transition:
+    left 150ms cubic-bezier(0.4, 0, 0.2, 1),
+    transform 150ms cubic-bezier(0.4, 0, 0.2, 1),
+    color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.mat-mdc-form-field .mdc-text-field--outlined .mdc-floating-label--float-above {
+  left: 4px;
 }
 
 // Square corners: autocomplete / select dropdown panels and outlined form fields.
@@ -518,4 +821,131 @@ app-data-page .mat-mdc-button-base {
   --mat-card-elevated-container-shape: 0;
   --mat-card-outlined-container-shape: 0;
   --mat-card-filled-container-shape: 0;
+}
+
+// ONE dropdown look (autocomplete and select panels): white, bordered, compact, small text.
+.mat-mdc-autocomplete-panel,
+.mat-mdc-select-panel {
+  --mat-autocomplete-background-color: #fff;
+  --mat-select-panel-background-color: #fff;
+  --mat-option-label-text-size: 0.8125rem;
+  --mat-option-label-text-line-height: 1.25rem;
+  max-height: 14rem !important;
+  border: 1px solid var(--mat-sys-outline);
+  border-radius: 0;
+  background: #fff;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 12%);
+
+  .mat-mdc-option {
+    min-height: 2rem;
+    padding-inline: 0.75rem;
+    font-size: 0.8125rem;
+  }
+}
+
+/* Ghost "DD/MM/YYYY" hint behind a typed date (see shared/utils/date-mask.directive.ts). */
+.date-mask-ghost {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  font: inherit;
+  letter-spacing: inherit;
+  white-space: pre;
+  pointer-events: none;
+  overflow: hidden;
+  color: var(--mat-sys-on-surface-variant);
+  opacity: 0.6;
+}
+
+.mat-mdc-form-field-infix:has(> .date-mask-ghost) {
+  position: relative;
+}
+
+// ONE calendar popup look: light brand tint, square corners, bordered (every Material datepicker).
+body .mat-datepicker-content {
+  --calendar-bg: color-mix(in srgb, var(--mat-sys-primary) 7%, var(--mat-sys-surface));
+  --mat-datepicker-calendar-container-background-color: var(--calendar-bg);
+  --mat-datepicker-calendar-container-shape: 0;
+  --mat-datepicker-calendar-date-selected-state-background-color: var(--mat-sys-primary);
+  border-radius: 0 !important;
+  background-color: var(--calendar-bg) !important;
+  border: 1px solid var(--mat-sys-outline);
+
+  .mat-calendar,
+  .mat-calendar-content {
+    background: var(--calendar-bg);
+  }
+  // Compact (default 296 x 354px): narrower, smaller text, height follows the content, tight
+  // header and short day rows.
+  --mat-datepicker-calendar-text-size: var(--mat-sys-body-small-size);
+  --mat-datepicker-calendar-body-label-text-size: var(--mat-sys-label-medium-size);
+  --mat-datepicker-calendar-period-button-text-size: var(--mat-sys-label-large-size);
+  --mat-datepicker-calendar-header-text-size: var(--mat-sys-label-small-size);
+
+  .mat-calendar {
+    width: 240px;
+    height: auto;
+  }
+  .mat-calendar-header {
+    padding: 4px 4px 0;
+  }
+  .mat-calendar-content {
+    padding: 0 4px 4px;
+  }
+  .mat-calendar-controls {
+    margin-top: 0;
+    margin-bottom: 0;
+  }
+  .mat-calendar-controls .mat-mdc-icon-button {
+    --mat-icon-button-state-layer-size: 32px;
+    padding: 4px;
+  }
+  .mat-calendar-table-header th {
+    padding-bottom: 4px;
+  }
+  .mat-month-view .mat-calendar-body-cell-container,
+  .mat-month-view .mat-calendar-body-label {
+    padding-top: 4% !important;
+    padding-bottom: 4% !important;
+  }
+  .mat-calendar-body-cell-content,
+  .mat-calendar-body-cell::before,
+  .mat-calendar-body-cell > .mat-calendar-body-cell-preview {
+    border-radius: 0;
+  }
+}
+
+// Read-only fields (e.g. Work no before it is issued): black text, and a black placeholder.
+.mat-mdc-input-element[readonly] {
+  color: #000;
+
+  &::placeholder {
+    color: #000;
+    opacity: 1;
+  }
+}
+
+// A system-issued value (Work no): bold black text and hint, no text caret, and the red
+// "not allowed" circle cursor over the whole field.
+.mat-mdc-form-field.locked-field {
+  &,
+  .mat-mdc-input-element {
+    cursor: not-allowed;
+  }
+
+  .mat-mdc-input-element {
+    color: #000;
+    font-weight: 700;
+    caret-color: transparent !important;
+    // Clicks fall through to the field box, so the input is never focused (no caret at all).
+    pointer-events: none;
+    user-select: none;
+
+    &::placeholder {
+      color: #000;
+      font-weight: 700;
+      opacity: 1;
+    }
+  }
 }

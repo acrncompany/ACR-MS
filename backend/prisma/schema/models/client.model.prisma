@@ -9,7 +9,7 @@ model Client {
   name       String
   city       String?
   district   String?
-  pinCode    String?
+  pinCode    Int?
   state      String?
   country    String?
   landmark   String?
@@ -31,6 +31,7 @@ model Client {
   directors   ClientDirector[]
   laws        ClientLaw[]
   credentials ClientCredential[]
+  workSheets  WorkSheet[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, clientCode])

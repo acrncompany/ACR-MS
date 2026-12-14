@@ -1,8 +1,9 @@
 import type { TenantTransaction } from '../database/prisma.service.js';
 
 /**
- * Permanent codes for people and clients: prefix + zero-padded number. The format lives ONLY here
- * (the frontend mirrors it in `core/codes/code-format.ts` for display and validation).
+ * Permanent codes for people and clients: prefix + zero-padded number. The DEFAULT format lives
+ * here; a tenant can change prefix and digits in Settings > Format Config (table `code_formats`).
+ * A change only affects codes issued afterwards: codes already issued never change.
  *
  * A code says NOTHING about department, position or level (no "FIN-TM-01"), is unique per tenant,
  * is issued once at creation, never changes and is never reused, even after a deactivation or a
@@ -15,8 +16,23 @@ export type CodeKind =
   | 'work'
   | 'hrDepartment'
   | 'hrDesignation'
-  | 'hrPerson';
+  | 'hrPerson'
+  | 'worksheet'
+  | 'agent';
 
+export const CODE_KINDS = [
+  'employee',
+  'client',
+  'organisationType',
+  'work',
+  'hrDepartment',
+  'hrDesignation',
+  'hrPerson',
+  'worksheet',
+  'agent',
+] as const satisfies readonly CodeKind[];
+
+/** The built-in defaults. A tenant may override prefix and digits (table `code_formats`). */
 export const CODE_FORMATS: Readonly<Record<CodeKind, { prefix: string; pad: number }>> = {
   employee: { prefix: 'EMP-', pad: 4 },
   client: { prefix: 'CLI-', pad: 4 },
@@ -29,11 +45,21 @@ export const CODE_FORMATS: Readonly<Record<CodeKind, { prefix: string; pad: numb
   // (its slug, upper case), never branch, department or type: a transfer between branches does
   // not change a code. See `tenantCodePrefix`.
   hrPerson: { prefix: '', pad: 4 },
+  // Work No. of the work sheets (issued by the backend once work sheets are stored there).
+  worksheet: { prefix: 'WS-', pad: 4 },
+  // Agents master (who refers work to the company).
+  agent: { prefix: 'AGT-', pad: 4 },
 };
 
-export function formatCode(kind: CodeKind, sequence: number, prefix?: string): string {
-  const format = CODE_FORMATS[kind];
-  return `${prefix ?? format.prefix}${String(sequence).padStart(format.pad, '0')}`;
+export interface ResolvedCodeFormat {
+  prefix: string;
+  pad: number;
+  /** True when the tenant saved its own format. */
+  custom: boolean;
+}
+
+export function formatCode(sequence: number, format: { prefix: string; pad: number }): string {
+  return `${format.prefix}${String(sequence).padStart(format.pad, '0')}`;
 }
 
 /**
@@ -49,21 +75,49 @@ export async function tenantCodePrefix(tx: TenantTransaction): Promise<string> {
   return `${prefix}-`;
 }
 
-const prefixFor = async (tx: TenantTransaction, kind: CodeKind): Promise<string | undefined> =>
-  kind === 'hrPerson' ? tenantCodePrefix(tx) : undefined;
+/** The built-in default format of `kind` (HR people: the tenant's own prefix). */
+export async function defaultCodeFormat(
+  tx: TenantTransaction,
+  kind: CodeKind,
+): Promise<{ prefix: string; pad: number }> {
+  const { prefix, pad } = CODE_FORMATS[kind];
+  return { prefix: kind === 'hrPerson' ? await tenantCodePrefix(tx) : prefix, pad };
+}
+
+/**
+ * The format in force for `kind`: the tenant's saved one, else the default. Row-level security
+ * limits `code_formats` to the current tenant. An empty saved prefix on HR people means "the
+ * tenant's own prefix".
+ */
+export async function resolveCodeFormat(
+  tx: TenantTransaction,
+  kind: CodeKind,
+): Promise<ResolvedCodeFormat> {
+  const rows = await tx.$queryRaw<
+    { prefix: string; digits: number }[]
+  >`SELECT prefix, digits FROM code_formats WHERE kind = ${kind}`;
+  const saved = rows[0];
+  const base = await defaultCodeFormat(tx, kind);
+  if (!saved) return { ...base, custom: false };
+  return {
+    prefix: saved.prefix === '' && kind === 'hrPerson' ? base.prefix : saved.prefix,
+    pad: saved.digits,
+    custom: true,
+  };
+}
 
 /**
  * Issues the next code of `kind` for the current tenant. MUST run inside the transaction that
  * inserts the row: `next_code_value()` is one atomic upsert-and-increment on `code_sequences`
  * (row lock), never "count + 1", so parallel creates get different numbers and a number that was
  * issued is never handed out again. Unique (tenantId, code) constraints are NOT partial, so a
- * code also stays reserved after a soft delete.
+ * code also stays reserved after a soft delete. The counter never resets when the format changes.
  */
 export async function issueCode(tx: TenantTransaction, kind: CodeKind): Promise<string> {
   const rows = await tx.$queryRaw<{ value: number }[]>`SELECT next_code_value(${kind}) AS value`;
   const value = rows[0]?.value;
   if (typeof value !== 'number') throw new Error('Could not issue a code');
-  return formatCode(kind, value, await prefixFor(tx, kind));
+  return formatCode(value, await resolveCodeFormat(tx, kind));
 }
 
 /**
@@ -76,5 +130,5 @@ export async function peekNextCode(tx: TenantTransaction, kind: CodeKind): Promi
   const rows = await tx.$queryRaw<
     { value: number }[]
   >`SELECT "lastValue" AS value FROM code_sequences WHERE kind = ${kind}`;
-  return formatCode(kind, (rows[0]?.value ?? 0) + 1, await prefixFor(tx, kind));
+  return formatCode((rows[0]?.value ?? 0) + 1, await resolveCodeFormat(tx, kind));
 }

@@ -132,12 +132,12 @@ const ACCEPT = ['.pdf', '.jpg', '.jpeg', '.png', '.doc', '.docx'];
     .title {
       box-sizing: border-box;
       width: 16rem;
-      height: 30px;
-      padding: 0 0.6rem;
+      height: 44px;
+      padding: 0 15px;
       border: 1px solid var(--mat-sys-outline);
       background: transparent;
       color: var(--mat-sys-on-surface);
-      font: var(--mat-sys-body-small);
+      font-size: 0.875rem;
     }
     .title:focus {
       outline: 2px solid var(--mat-sys-primary);

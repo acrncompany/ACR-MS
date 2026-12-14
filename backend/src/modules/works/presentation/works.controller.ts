@@ -17,6 +17,7 @@ import type { Actor } from '../../access/domain/actor.js';
 import { CurrentActor, RequirePermission } from '../../access/presentation/permissions.js';
 import {
   CreateWorkUseCase,
+  ListWorkOptionsUseCase,
   ListWorksUseCase,
   PeekWorkCodeUseCase,
   UpdateWorkUseCase,
@@ -35,6 +36,7 @@ import {
 export class WorksController {
   constructor(
     private readonly listTypes: ListWorksUseCase,
+    private readonly listOptions: ListWorkOptionsUseCase,
     private readonly createType: CreateWorkUseCase,
     private readonly updateType: UpdateWorkUseCase,
     private readonly peekCode: PeekWorkCodeUseCase,
@@ -47,6 +49,13 @@ export class WorksController {
     query: ListWorksQuery,
   ) {
     return this.listTypes.execute(query);
+  }
+
+  /** Fixed paths come before ':id'. Id, code and name of every work, for dropdowns. */
+  @RequirePermission('clients.view')
+  @Get('options')
+  options() {
+    return this.listOptions.execute();
   }
 
   /** Preview only (the code is issued when the type is saved). Fixed path, before ':id'. */

@@ -28,4 +28,6 @@ export abstract class ClientsRepository {
   abstract setActive(id: string, active: boolean, audit: ClientAuditSpec): Promise<void>;
   /** Clients a person created or edited (part of the "has history" check). */
   abstract countTouchedBy(userId: string): Promise<number>;
+  /** Branch of a non-deleted client; null when it does not exist. */
+  abstract branchOf(id: string): Promise<string | null>;
 }

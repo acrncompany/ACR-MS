@@ -18,6 +18,7 @@ import {
   ID_PROOF_LABELS,
   MARITAL_LABELS,
   PERSON_LABELS,
+  PERSON_ROUTES,
   PersonDetail,
   PersonKind,
 } from '../domain/people-directory.models';
@@ -285,9 +286,8 @@ export class PersonDetailPage {
   protected readonly kind: PersonKind = this.route.data['kind'];
   private readonly id = this.route.paramMap.get('id') ?? '';
   protected readonly labels = PERSON_LABELS[this.kind];
-  protected readonly backLink = this.kind === 'employee' ? '/hr/people' : '/hr/people/articles';
-  protected readonly recordBase =
-    this.kind === 'employee' ? '/hr/people/employees' : '/hr/people/articles';
+  protected readonly backLink = PERSON_ROUTES[this.kind].list;
+  protected readonly recordBase = PERSON_ROUTES[this.kind].base;
   private readonly session = inject(SessionService);
   // View page is read-only for files (no upload controls).
   protected readonly canUpload = false;

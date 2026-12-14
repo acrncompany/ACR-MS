@@ -6,6 +6,8 @@ export const FEATURES = [
   'organization',
   'organisationTypes',
   'works',
+  'agents',
+  'codeFormats',
   'people',
   'worksheets',
   'dashboard',

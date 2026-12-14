@@ -1,87 +1,17 @@
 @let d = draft();
 @let s = sheet();
 
-<!-- Header -->
-<mat-card appearance="outlined" class="card" [class.card--active]="active('header')">
-  <header class="card__head">
-    <h2>Header</h2>
-    @if (active('header')) {
-      <span class="badge">Editable now</span>
-    }
-  </header>
-  <div class="grid">
-    <app-ws-text label="Work no" [value]="s.workNo" [readonly]="true" />
-    <app-ws-text label="Client code" [value]="client()?.clientCode ?? ''" [readonly]="true" />
-    <app-ws-text
-      label="Received date"
-      type="date"
-      [(value)]="d.receivedDate"
-      [readonly]="ro('header')"
-    />
-    <app-ws-text label="Work assign date" type="date" [value]="s.assignDate" [readonly]="true" />
-    <app-ws-text label="Target date" type="date" [value]="s.targetDate" [readonly]="true" />
-    <app-ws-text label="Reference" [(value)]="d.reference" [readonly]="ro('header')" />
-    <app-ws-text label="Mobile" type="tel" [(value)]="d.mobile" [readonly]="ro('header')" />
-    <app-ws-text label="Others" [(value)]="d.others" [readonly]="ro('header')" />
-  </div>
-  <h3>Contacts</h3>
-  @for (contact of d.contacts; track $index; let i = $index) {
-    <div class="row row--contact">
-      <app-ws-text label="Name" [(value)]="contact.name" [readonly]="ro('header')" />
-      <app-ws-text label="Phone" type="tel" [(value)]="contact.phone" [readonly]="ro('header')" />
-      <app-ws-text label="Email" type="email" [(value)]="contact.email" [readonly]="ro('header')" />
-      @if (active('header')) {
-        <button
-          mat-icon-button
-          type="button"
-          aria-label="Remove contact"
-          (click)="remove(d.contacts, i)"
-        >
-          <mat-icon>delete</mat-icon>
-        </button>
-      }
-    </div>
-  } @empty {
-    <p class="none">No contacts recorded.</p>
-  }
-  @if (active('header')) {
-    <button mat-stroked-button type="button" (click)="addContact()">
-      <mat-icon>add</mat-icon> Add contact
-    </button>
-  }
-</mat-card>
-
-<!-- Assignment (filled by the stage actions, never typed in) -->
+<!-- Client -->
 <mat-card appearance="outlined" class="card">
   <header class="card__head">
-    <h2>Assignment</h2>
-    <span class="hint">Filled in automatically by the stage actions.</span>
-  </header>
-  <div class="grid">
-    <app-ws-text label="Assigned by" [value]="names()(s.assignedById)" [readonly]="true" />
-    <app-ws-text label="Operations Manager" [value]="names()(s.assignedOpsId)" [readonly]="true" />
-    <app-ws-text label="Assigned to TL" [value]="names()(s.assignedTlId)" [readonly]="true" />
-    <app-ws-text label="Assigned to TM" [value]="names()(s.assignedTmId)" [readonly]="true" />
-  </div>
-</mat-card>
-
-<!-- Client -->
-<mat-card appearance="outlined" class="card" [class.card--active]="active('client')">
-  <header class="card__head">
     <h2>Client</h2>
-    @if (active('client')) {
-      <span class="badge">Editable now</span>
-    }
   </header>
-  <app-ws-select
-    label="Client"
-    [options]="clientOptions()"
-    [allowEmpty]="false"
-    [(value)]="d.clientId"
-    [readonly]="ro('client')"
-  />
   @if (client(); as c) {
     <dl class="facts">
+      <div>
+        <dt>Client name</dt>
+        <dd>{{ c.name }}</dd>
+      </div>
       <div>
         <dt>Client code</dt>
         <dd>{{ c.clientCode }}</dd>
@@ -102,106 +32,90 @@
         <dt>Address</dt>
         <dd>{{ addressLine(c) || '—' }}</dd>
       </div>
-      <div class="wide">
-        <dt>Proprietor / partners / directors</dt>
-        <dd>
-          @for (p of c.directors; track p.id) {
-            <span class="person">{{ p.name }} · {{ p.mobile }}</span>
-          }
-        </dd>
-      </div>
     </dl>
   }
 </mat-card>
 
+<!-- Header -->
+<mat-card appearance="outlined" class="card">
+  <header class="card__head">
+    <h2>Details</h2>
+  </header>
+  <div class="grid grid--4">
+    <app-text-field
+      label="Work no"
+      placeholder="Shown after Worksheet creation"
+      [value]="s.workNo"
+      [readonly]="true"
+      [locked]="true"
+    />
+    <app-text-field
+      label="Received date"
+      type="date"
+      [(value)]="d.receivedDate"
+      [readonly]="ro('header')"
+    />
+    <app-text-field label="Work assign date" type="date" [(value)]="d.assignDate" />
+    <app-text-field label="Target date" type="date" [(value)]="d.targetDate" />
+    <app-search-select
+      [explicitSearch]="true"
+      label="Reference"
+      placeholder="Search agent by code or name"
+      emptyText="No matching agent"
+      [options]="agentOptions()"
+      [(value)]="d.agentId"
+      [readonly]="ro('header')"
+    />
+  </div>
+</mat-card>
+
 <!-- Work -->
-<mat-card appearance="outlined" class="card" [class.card--active]="active('work')">
+<mat-card appearance="outlined" class="card">
   <header class="card__head">
     <h2>Work</h2>
-    @if (active('work')) {
-      <span class="badge">Editable now</span>
-    }
   </header>
-  <div class="grid">
-    <app-ws-select
+  <div class="grid grid--4">
+    <app-search-multi-select
+      class="span-3"
+      [explicitSearch]="true"
       label="Nature of work"
+      placeholder="Search works, add one or more"
+      emptyText="No matching work"
       [options]="typeOptions()"
-      [allowEmpty]="false"
-      [(value)]="d.workTypeKey"
+      [(values)]="d.workIds"
       [readonly]="ro('work')"
     />
-    <app-ws-text label="Period / year" [(value)]="d.period" [readonly]="ro('work')" />
-    <app-ws-number label="Score" [(value)]="d.score" [readonly]="ro('work')" />
   </div>
+</mat-card>
 
-  <h3>Specific requirements</h3>
-  @for (req of d.requirements; track $index; let i = $index) {
-    <div class="row row--single">
-      <app-ws-text
-        label="Requirement"
-        [value]="req"
-        (valueChange)="setItem(d.requirements, i, $event)"
-        [readonly]="ro('work')"
-      />
-      @if (active('work')) {
-        <button
-          mat-icon-button
-          type="button"
-          aria-label="Remove requirement"
-          (click)="remove(d.requirements, i)"
-        >
-          <mat-icon>delete</mat-icon>
-        </button>
-      }
-    </div>
-  } @empty {
-    <p class="none">None recorded.</p>
-  }
-  @if (active('work')) {
-    <button mat-stroked-button type="button" (click)="addRequirement()">
-      <mat-icon>add</mat-icon> Add requirement
-    </button>
-  }
-
-  <h3>Pending bills</h3>
-  @for (bill of d.pendingBills; track $index; let i = $index) {
-    <div class="row row--pair">
-      <app-ws-text label="Bill ref" [(value)]="bill.ref" [readonly]="ro('work')" />
-      <app-ws-number label="Amount" prefix="₹" [(value)]="bill.amount" [readonly]="ro('work')" />
-      @if (active('work')) {
-        <button
-          mat-icon-button
-          type="button"
-          aria-label="Remove bill"
-          (click)="remove(d.pendingBills, i)"
-        >
-          <mat-icon>delete</mat-icon>
-        </button>
-      }
-    </div>
-  } @empty {
-    <p class="none">No pending bills.</p>
-  }
-  @if (active('work')) {
-    <button mat-stroked-button type="button" (click)="addBill()">
-      <mat-icon>add</mat-icon> Add bill
-    </button>
-  }
+<!-- Assignment (filled by the stage actions, never typed in) -->
+<mat-card appearance="outlined" class="card">
+  <header class="card__head">
+    <h2>Assignment</h2>
+    <span class="hint">Filled in automatically by the stage actions.</span>
+  </header>
+  <div class="grid grid--4">
+    <app-text-field label="Assigned by" [value]="names()(s.assignedById)" [readonly]="true" />
+    <app-text-field
+      label="Operations Manager"
+      [value]="names()(s.assignedOpsId)"
+      [readonly]="true"
+    />
+    <app-text-field label="Assigned to TL" [value]="names()(s.assignedTlId)" [readonly]="true" />
+    <app-text-field label="Assigned to TM" [value]="names()(s.assignedTmId)" [readonly]="true" />
+  </div>
 </mat-card>
 
 <!-- Documents -->
-<mat-card appearance="outlined" class="card" [class.card--active]="active('documents')">
+<mat-card appearance="outlined" class="card">
   <header class="card__head">
     <h2>Documents</h2>
-    @if (active('documents')) {
-      <span class="badge">Editable now</span>
-    }
   </header>
   <h3>Handed over by the client</h3>
   @for (doc of d.documents; track $index; let i = $index) {
     <div class="row row--pair">
-      <app-ws-text label="Document" [(value)]="doc.name" [readonly]="ro('documents')" />
-      <app-ws-text
+      <app-text-field label="Document" [(value)]="doc.name" [readonly]="ro('documents')" />
+      <app-text-field
         label="Received on"
         type="date"
         [(value)]="doc.receivedOn"
@@ -229,8 +143,8 @@
   <h3>Returned to the client</h3>
   @for (item of d.returned; track $index; let i = $index) {
     <div class="row row--pair">
-      <app-ws-text label="Item" [(value)]="item.name" [readonly]="ro('documents')" />
-      <app-ws-text
+      <app-text-field label="Item" [(value)]="item.name" [readonly]="ro('documents')" />
+      <app-text-field
         label="Returned on"
         type="date"
         [(value)]="item.returnedOn"
@@ -258,47 +172,46 @@
 </mat-card>
 
 <!-- Filing details -->
-<mat-card appearance="outlined" class="card" [class.card--active]="active('filing')">
+<mat-card appearance="outlined" class="card">
   <header class="card__head">
     <h2>Filing details</h2>
-    @if (active('filing')) {
-      <span class="badge">Editable now</span>
-    }
   </header>
-  <div class="grid">
-    <app-ws-text
+  <div class="grid grid--4">
+    <app-text-field
       label="IT filed date"
       type="date"
       [(value)]="d.filing.itFiledDate"
       [readonly]="ro('filing')"
     />
-    <app-ws-text label="Ack no" [(value)]="d.filing.ackNo" [readonly]="ro('filing')" />
-    <app-ws-text label="UDIN" [(value)]="d.filing.udin" [readonly]="ro('filing')" />
-    <app-ws-text
+    <app-text-field label="Ack no" [(value)]="d.filing.ackNo" [readonly]="ro('filing')" />
+    <app-text-field label="UDIN" [(value)]="d.filing.udin" [readonly]="ro('filing')" />
+    <app-text-field
       label="UDIN date"
       type="date"
       [(value)]="d.filing.udinDate"
       [readonly]="ro('filing')"
     />
-    <app-ws-text
+    <app-text-field
       label="ITR-V sent date"
       type="date"
       [(value)]="d.filing.itrVSentDate"
       [readonly]="ro('filing')"
     />
-    <app-ws-select
+    <app-search-select
+      [explicitSearch]="true"
       label="IT verified"
       [options]="yesNo"
       [(value)]="d.filing.itVerified"
       [readonly]="ro('filing')"
     />
-    <app-ws-select
+    <app-search-select
+      [explicitSearch]="true"
       label="Verified mode"
       [options]="verifyModes()"
       [(value)]="d.filing.itVerifiedMode"
       [readonly]="ro('filing')"
     />
-    <app-ws-text
+    <app-text-field
       label="Verified date"
       type="date"
       [(value)]="d.filing.itVerifiedDate"
@@ -308,41 +221,41 @@
 </mat-card>
 
 <!-- Tax -->
-<mat-card appearance="outlined" class="card" [class.card--active]="active('tax')">
+<mat-card appearance="outlined" class="card">
   <header class="card__head">
     <h2>Tax</h2>
-    @if (active('tax')) {
-      <span class="badge">Editable now</span>
-    }
   </header>
-  <div class="grid">
-    <app-ws-select
+  <div class="grid grid--4">
+    <app-search-select
+      [explicitSearch]="true"
       label="Payable / refund"
       [options]="taxKinds"
       [(value)]="d.tax.kind"
       [readonly]="ro('tax')"
     />
-    <app-ws-number label="Amount" prefix="₹" [(value)]="d.tax.amount" [readonly]="ro('tax')" />
-    <app-ws-text label="Financial year" [(value)]="d.tax.fy" [readonly]="ro('tax')" />
-    <app-ws-text
+    <app-number-field label="Amount" prefix="₹" [(value)]="d.tax.amount" [readonly]="ro('tax')" />
+    <app-text-field label="Financial year" [(value)]="d.tax.fy" [readonly]="ro('tax')" />
+    <app-text-field
       label="Payment date"
       type="date"
       [(value)]="d.tax.paymentDate"
       [readonly]="ro('tax')"
     />
-    <app-ws-select
+    <app-search-select
+      [explicitSearch]="true"
       label="Payment mode"
       [options]="paymentModes()"
       [(value)]="d.tax.paymentMode"
       [readonly]="ro('tax')"
     />
-    <app-ws-text
+    <app-text-field
       label="Receipt date"
       type="date"
       [(value)]="d.tax.receiptDate"
       [readonly]="ro('tax')"
     />
-    <app-ws-select
+    <app-search-select
+      [explicitSearch]="true"
       label="Receipt mode"
       [options]="paymentModes()"
       [(value)]="d.tax.receiptMode"
@@ -395,12 +308,9 @@
 </mat-card>
 
 <!-- Documentation -->
-<mat-card appearance="outlined" class="card" [class.card--active]="active('documentation')">
+<mat-card appearance="outlined" class="card">
   <header class="card__head">
     <h2>Documentation</h2>
-    @if (active('documentation')) {
-      <span class="badge">Editable now</span>
-    }
   </header>
   <h3>Checklist</h3>
   <ul class="checklist">
@@ -419,7 +329,7 @@
   <h3>Folder locations</h3>
   @for (location of d.completion.folderLocations; track $index; let i = $index) {
     <div class="row row--single">
-      <app-ws-text
+      <app-text-field
         label="Location"
         [value]="location"
         (valueChange)="setLocation(i, $event)"
@@ -468,58 +378,65 @@
 </mat-card>
 
 <!-- Delivery & billing -->
-<mat-card appearance="outlined" class="card" [class.card--active]="active('delivery')">
+<mat-card appearance="outlined" class="card">
   <header class="card__head">
     <h2>Delivery &amp; billing</h2>
-    @if (active('delivery')) {
-      <span class="badge">Editable now</span>
-    }
   </header>
-  <div class="grid">
-    <app-ws-select
+  <div class="grid grid--4">
+    <app-search-select
+      [explicitSearch]="true"
       label="Delivery mode"
       [options]="deliveryModes()"
       [(value)]="d.delivery.mode"
       [readonly]="ro('delivery')"
     />
-    <app-ws-text label="Delivery items" [(value)]="d.delivery.items" [readonly]="ro('delivery')" />
-    <app-ws-text
+    <app-text-field
+      label="Delivery items"
+      [(value)]="d.delivery.items"
+      [readonly]="ro('delivery')"
+    />
+    <app-text-field
       label="Delivery date"
       type="date"
       [(value)]="d.delivery.date"
       [readonly]="ro('delivery')"
     />
-    <app-ws-text
+    <app-text-field
       label="Receiver name"
       [(value)]="d.delivery.receiverName"
       [readonly]="ro('delivery')"
     />
-    <app-ws-text
+    <app-text-field
       label="Receiver phone"
       type="tel"
       [(value)]="d.delivery.receiverPhone"
       [readonly]="ro('delivery')"
     />
-    <app-ws-text label="Invoice no" [(value)]="d.delivery.invoiceNo" [readonly]="ro('delivery')" />
-    <app-ws-number
+    <app-text-field
+      label="Invoice no"
+      [(value)]="d.delivery.invoiceNo"
+      [readonly]="ro('delivery')"
+    />
+    <app-number-field
       label="Invoice amount"
       prefix="₹"
       [(value)]="d.delivery.invoiceAmount"
       [readonly]="ro('delivery')"
     />
-    <app-ws-number
+    <app-number-field
       label="Fee receipt amount"
       prefix="₹"
       [(value)]="d.delivery.receiptAmount"
       [readonly]="ro('delivery')"
     />
-    <app-ws-text
+    <app-text-field
       label="Fee receipt date"
       type="date"
       [(value)]="d.delivery.receiptDate"
       [readonly]="ro('delivery')"
     />
-    <app-ws-select
+    <app-search-select
+      [explicitSearch]="true"
       label="Fee receipt mode"
       [options]="paymentModes()"
       [(value)]="d.delivery.receiptMode"

@@ -71,12 +71,6 @@ import { WorkDialog } from './work-dialog';
     </app-data-page>
   `,
   styles: `
-    .new-item {
-      --mat-button-filled-container-shape: 0;
-      --mat-button-filled-horizontal-padding: 12px;
-      --mat-button-filled-container-color: var(--brand-deep);
-      --mat-button-filled-label-text-color: #ffffff;
-    }
     .label {
       display: inline-block;
       line-height: 1.2;

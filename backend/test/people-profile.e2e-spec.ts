@@ -123,7 +123,7 @@ const profile = {
     houseName: 'Rose Villa',
     postOffice: 'Thrissur',
     district: 'Thrissur',
-    pinCode: '680001',
+    pinCode: 680001,
     state: 'Kerala',
   },
   emergencyContact: { name: 'Raju Nair', relation: 'Father', mobNo: '9847111111' },

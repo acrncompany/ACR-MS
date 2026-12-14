@@ -118,6 +118,10 @@
   align-items: start;
 }
 
+.layout--single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .side {
   position: sticky;
   top: 10.5rem;

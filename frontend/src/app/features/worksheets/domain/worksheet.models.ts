@@ -117,7 +117,7 @@ export interface HistoryEntry {
 
 export interface WorkSheet {
   id: string;
-  /** Auto number, e.g. WS-2026-0001. */
+  /** Permanent Work No. issued by the server (e.g. WS-0001). */
   workNo: string;
   stage: StageKey;
   createdById: string;
@@ -126,7 +126,8 @@ export interface WorkSheet {
   receivedDate: string;
   assignDate: string;
   targetDate: string;
-  reference: string;
+  /** The agent (Masters > Agents) who referred the work; '' when none. */
+  agentId: string;
   mobile: string;
   others: string;
   contacts: Contact[];
@@ -141,9 +142,8 @@ export interface WorkSheet {
   clientId: string;
 
   // Work
-  workTypeKey: string;
-  period: string;
-  score: number | null;
+  /** "Nature of work": one or more works of Masters > Works (ids, in the order chosen). */
+  workIds: string[];
   requirements: string[];
   pendingBills: PendingBill[];
   documents: HandedDocument[];
@@ -155,19 +155,16 @@ export interface WorkSheet {
   officeApproval: OfficeApproval;
   delivery: Delivery;
 
-  /** `clientId|workTypeKey|period` of recurring sheets, so a period is generated only once. */
-  recurringKey: string;
   /** Number of times the sheet was sent back (rework or reject). */
   reworkCount: number;
   closedAt: string;
   history: HistoryEntry[];
 }
 
+/** One "Nature of work" choice, taken from the Works master (key = the work's id). */
 export interface WorkType {
   key: string;
   label: string;
-  /** How the period/year of this kind of work is written. */
-  periodKind: 'month' | 'quarter' | 'fy' | 'text';
 }
 
 export interface ActionPayload {

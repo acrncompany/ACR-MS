@@ -24,6 +24,15 @@ export class ListWorksUseCase {
 }
 
 @Injectable()
+export class ListWorkOptionsUseCase {
+  constructor(private readonly types: WorksRepository) {}
+
+  execute(): Promise<WorkRecord[]> {
+    return this.types.options();
+  }
+}
+
+@Injectable()
 export class PeekWorkCodeUseCase {
   constructor(private readonly types: WorksRepository) {}
 

@@ -244,7 +244,13 @@ export async function deleteFixtures(owner: pg.Pool, tenantIds: string[]): Promi
     await client.query(`ALTER TABLE audit_logs DISABLE TRIGGER USER`);
     await client.query(`DELETE FROM audit_logs WHERE "tenantId" = ANY($1)`, [tenantIds]);
     await client.query(`ALTER TABLE audit_logs ENABLE TRIGGER USER`);
+    // Work sheet history is append-only too.
+    await client.query(`ALTER TABLE work_sheet_history DISABLE TRIGGER USER`);
+    await client.query(`DELETE FROM work_sheet_history WHERE "tenantId" = ANY($1)`, [tenantIds]);
+    await client.query(`ALTER TABLE work_sheet_history ENABLE TRIGGER USER`);
     for (const table of [
+      'work_sheet_works',
+      'work_sheets',
       'person_documents',
       'articles',
       'employees',
@@ -258,6 +264,7 @@ export async function deleteFixtures(owner: pg.Pool, tenantIds: string[]): Promi
       'clients',
       'organisation_types',
       'compliance_laws',
+      'agents',
       'sessions',
       'user_branch_access',
       'user_roles',
@@ -269,6 +276,7 @@ export async function deleteFixtures(owner: pg.Pool, tenantIds: string[]): Promi
       'branches',
       'companies',
       'code_sequences',
+      'code_formats',
       'tenant_settings',
     ]) {
       await client.query(`DELETE FROM ${table} WHERE "tenantId" = ANY($1)`, [tenantIds]);

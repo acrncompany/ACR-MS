@@ -1,6 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { EMPTY, Observable, expand, map, reduce, throwError } from 'rxjs';
+import { EMPTY, Observable, expand, map, reduce } from 'rxjs';
 import { AppConfigService } from '../../../core/config/app-config.service';
 import { Page } from '../../../core/http/page';
 import {
@@ -23,7 +23,7 @@ interface ApiClient {
   name: string;
   city: string | null;
   district: string | null;
-  pinCode: string | null;
+  pinCode: number | null;
   state: string | null;
   country: string | null;
   landmark: string | null;
@@ -57,7 +57,7 @@ function toClient(c: ApiClient): Client {
     ...c,
     city: text(c.city),
     district: text(c.district),
-    pinCode: text(c.pinCode),
+    pinCode: c.pinCode,
     state: text(c.state),
     country: text(c.country),
     landmark: text(c.landmark),
@@ -77,9 +77,8 @@ function toClient(c: ApiClient): Client {
     })),
     credentialsSet: c.credentialsSet ?? [],
     credentialValues: c.credentialValues ?? {},
-    // Not stored by the client master: services and recurring work belong to the work sheet module.
+    // Not stored by the client master: services belong to the work sheet module.
     services: [],
-    recurring: [],
     hasWorksheets: false,
   };
 }
@@ -194,10 +193,6 @@ export class ApiClientRepository extends ClientRepository {
 
   updateCredential(clientId: string, key: CredentialKey, value: string): Observable<void> {
     return this.http.put<void>(`${this.base}/${clientId}/credentials`, { key, value });
-  }
-
-  updateRecurring(): Observable<void> {
-    return throwError(() => new Error('Recurring work is not available yet.'));
   }
 
   credentialAudit(clientId: string): Observable<CredentialAuditEntry[]> {

@@ -125,7 +125,7 @@ function clientBody(overrides: Record<string, unknown> = {}) {
     name: `Client ${pan}`,
     city: 'Kochi',
     district: 'Ernakulam',
-    pinCode: '682001',
+    pinCode: 682001,
     state: 'Kerala',
     country: 'India',
     email: 'accounts@client.test',
@@ -339,7 +339,7 @@ describe('clients', () => {
       phone: '9847000444',
       city: 'Kochi',
       district: 'Ernakulam',
-      pinCode: '682001',
+      pinCode: 682001,
       state: 'Kerala',
       country: 'India',
       landmark: 'Near the park',
@@ -350,7 +350,7 @@ describe('clients', () => {
     const res = await api('post', '/clients', manager, individual);
     expect(res.status).toBe(201);
     expect(res.body.clientType).toBe('individual');
-    expect(res.body).toMatchObject({ district: 'Ernakulam', pinCode: '682001', state: 'Kerala', country: 'India', landmark: 'Near the park' });
+    expect(res.body).toMatchObject({ district: 'Ernakulam', pinCode: 682001, state: 'Kerala', country: 'India', landmark: 'Near the park' });
     expect(res.body.dateOfBirth).toBe('1990-04-12');
     expect(res.body.organisationType).toBeNull();
     expect(res.body.gstin).toBeNull();
@@ -1233,6 +1233,14 @@ describe('row-level security on the new tables', () => {
     await api('put', `/clients/${clientB}/credentials`, userB, { key: 'mca.id', value: 'x-2' }, B);
   });
 
+  // RLS needs an agent row in tenant A to prove it sees only its own.
+  beforeAll(async () => {
+    await q(
+      `INSERT INTO agents ("tenantId", code, name, address, phone) VALUES ($1, 'AGT-0001', 'RLS agent', 'Somewhere', '1234567890')`,
+      [A.tenantId],
+    );
+  });
+
   afterAll(async () => {
     await app$.end();
   });
@@ -1241,6 +1249,7 @@ describe('row-level security on the new tables', () => {
     'code_sequences',
     'organisation_types',
     'compliance_laws',
+    'agents',
     'clients',
     'client_directors',
     'client_laws',

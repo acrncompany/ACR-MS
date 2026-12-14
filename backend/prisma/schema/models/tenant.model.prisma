@@ -25,8 +25,10 @@ model Tenant {
   sessions          Session[]
   auditLogs         AuditLog[]
   codeSequences     CodeSequence[]
+  codeFormats       CodeFormat[]
   organisationTypes OrganisationType[]
   complianceLaws    ComplianceLaw[]
+  agents            Agent[]
   clients           Client[]
   corporateClients  CorporateClient[]
   individualClients IndividualClient[]
@@ -38,6 +40,9 @@ model Tenant {
   employees         Employee[]
   articles          Article[]
   personDocuments   PersonDocument[]
+  workSheets        WorkSheet[]
+  workSheetWorks    WorkSheetWork[]
+  workSheetHistory  WorkSheetHistory[]
 
   @@map("tenants")
 }

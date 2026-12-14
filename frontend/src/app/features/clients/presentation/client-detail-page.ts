@@ -179,18 +179,6 @@ import { ClientTypeIcon } from './client-type-icon';
             <span>None selected.</span>
           }
         </div>
-        @if (c.recurring.length) {
-          <dl class="facts">
-            <div>
-              <dt>Recurring work</dt>
-              <dd>
-                @for (rule of c.recurring; track rule.workTypeKey + rule.frequency) {
-                  <span class="chip">{{ rule.workTypeKey }} · {{ rule.frequency }}</span>
-                }
-              </dd>
-            </div>
-          </dl>
-        }
       </mat-card>
     } @else if (error(); as message) {
       <p class="banner" role="alert"><mat-icon>error</mat-icon> {{ message }}</p>
@@ -207,7 +195,6 @@ import { ClientTypeIcon } from './client-type-icon';
       flex-direction: column;
       gap: 0;
     }
-    :host > app-page-header,
     :host > .banner {
       margin-bottom: 0.75rem;
     }

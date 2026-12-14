@@ -28,7 +28,7 @@
             <a
               class="nav__link"
               [routerLink]="item.route"
-              routerLinkActive="nav__link--active"
+              [class.nav__link--active]="isActive(item)"
               [matTooltip]="rail() ? item.label : ''"
               matTooltipPosition="right"
               (click)="drawerOpen.set(false)"
@@ -98,7 +98,9 @@
       </mat-menu>
     </header>
 
-    <main class="content">
+    <!-- cdkScrollable: dropdowns, date pickers and menus stay attached to their field when this
+         area scrolls (the CDK overlay only follows scroll containers it knows). -->
+    <main class="content" cdkScrollable>
       @if (showWelcome() && user(); as current) {
         <section class="welcome" aria-label="Welcome">
           <div>
@@ -115,7 +117,10 @@
       <router-outlet />
     </main>
     <footer class="footer">
-      <span>© {{ year }} <strong>{{ branding.productName }}</strong>. All rights reserved.</span>
+      <span
+        >© {{ year }} <strong>{{ branding.productName }}</strong
+        >. All rights reserved.</span
+      >
       <span class="footer__sep">·</span>
       <span class="footer__tagline">{{ branding.tagline }}</span>
     </footer>

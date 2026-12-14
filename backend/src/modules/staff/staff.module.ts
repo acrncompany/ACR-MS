@@ -4,6 +4,7 @@ import { AuthModule } from '../auth/auth.module.js';
 import { ClientsModule } from '../clients/clients.module.js';
 import { OrganizationModule } from '../organization/organization.module.js';
 import { UserModule } from '../user/user.module.js';
+import { WorksheetsModule } from '../worksheets/worksheets.module.js';
 import { PrismaStaffRepository } from './data/prisma-staff.repository.js';
 import { StaffRepository } from './domain/staff.repository.js';
 import {
@@ -22,7 +23,14 @@ import {
 import { StaffController } from './presentation/staff.controller.js';
 
 @Module({
-  imports: [AuditModule, AuthModule, ClientsModule, OrganizationModule, UserModule],
+  imports: [
+    AuditModule,
+    AuthModule,
+    ClientsModule,
+    OrganizationModule,
+    UserModule,
+    WorksheetsModule,
+  ],
   controllers: [StaffController],
   providers: [
     { provide: StaffRepository, useClass: PrismaStaffRepository },

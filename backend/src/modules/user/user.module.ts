@@ -2,6 +2,9 @@ import { Module } from '@nestjs/common';
 import { PrismaUserRepository } from './data/prisma-user.repository.js';
 import {
   FindActiveUserIdsUseCase,
+  FindUserSummariesUseCase,
+  GetUserSubtreeUseCase,
+  ListActiveUsersInPositionsUseCase,
   ListActiveUsersUseCase,
   SetUserPasswordUseCase,
 } from './domain/active-users.use-cases.js';
@@ -22,6 +25,9 @@ import { UserRepository } from './domain/user.repository.js';
     RecordLoginSuccessUseCase,
     ListActiveUsersUseCase,
     FindActiveUserIdsUseCase,
+    GetUserSubtreeUseCase,
+    FindUserSummariesUseCase,
+    ListActiveUsersInPositionsUseCase,
     SetUserPasswordUseCase,
   ],
   exports: [
@@ -31,6 +37,9 @@ import { UserRepository } from './domain/user.repository.js';
     RecordLoginSuccessUseCase,
     ListActiveUsersUseCase,
     FindActiveUserIdsUseCase,
+    GetUserSubtreeUseCase,
+    FindUserSummariesUseCase,
+    ListActiveUsersInPositionsUseCase,
     SetUserPasswordUseCase,
   ],
 })

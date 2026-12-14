@@ -216,6 +216,7 @@ $footer-height: 2.5rem;
   height: calc(100dvh - 3.25rem - $footer-height);
   margin: 0 auto;
   padding: 0 1.5rem 1rem;
+  scrollbar-gutter: stable;
   overflow-y: auto;
 }
 

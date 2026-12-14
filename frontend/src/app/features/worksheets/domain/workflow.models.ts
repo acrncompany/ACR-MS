@@ -58,8 +58,8 @@ export interface StageDef {
 export interface SlotDef {
   slot: AssigneeSlot;
   label: string;
-  /** Candidates are active users with this role, below the person assigning. */
-  roleId: string;
+  /** Candidates are active users holding one of these positions, below the person assigning. */
+  positionCodes: string[];
 }
 
 export interface WorkflowConfig {
@@ -72,4 +72,6 @@ export interface WorkflowConfig {
   /** Needs the sheet to be past intake and not closed. */
   firstStage: StageKey;
   closedStage: StageKey;
+  /** Documentation checklist copied onto every new sheet. */
+  checklist: string[];
 }

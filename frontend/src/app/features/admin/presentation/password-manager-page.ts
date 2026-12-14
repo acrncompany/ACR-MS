@@ -1,7 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
-import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -14,6 +13,7 @@ import { SessionService } from '../../../core/auth/session.service';
 import { toApiError } from '../../../core/http/api-error';
 import { iconActionsColumn, statusColumn, textColumn } from '../../../shared/ag-grid';
 import { DataPage } from '../../../shared/components/data-page/data-page';
+import { SearchSelect } from '../../../shared/components/search-select/search-select';
 import { Client } from '../../clients/domain/client.models';
 import { ClientRepository } from '../../clients/domain/client.repository';
 import { CredentialsCard } from '../../clients/presentation/credentials-card';
@@ -44,13 +44,13 @@ interface StaffRow {
   imports: [
     DataPage,
     CredentialsCard,
-    MatAutocompleteModule,
     MatButtonModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
     NgTemplateOutlet,
     ReactiveFormsModule,
+    SearchSelect,
   ],
   template: `
     @if (!unlocked()) {
@@ -92,44 +92,16 @@ interface StaffRow {
         </button>
       </ng-template>
       <ng-template #clientPicker>
-        <mat-form-field appearance="outline" class="picker" subscriptSizing="dynamic">
-          <mat-label>Client</mat-label>
-          <mat-icon matPrefix aria-hidden="true">search</mat-icon>
-          <input
-            matInput
-            type="text"
-            placeholder="Search by code or name"
-            autocomplete="off"
-            [value]="clientText()"
-            [matAutocomplete]="clientAuto"
-            (input)="onClientInput($any($event.target).value)"
-          />
-          @if (clientText()) {
-            <button
-              matIconSuffix
-              mat-icon-button
-              type="button"
-              aria-label="Clear client"
-              (click)="clearClient()"
-            >
-              <mat-icon>close</mat-icon>
-            </button>
-          }
-          <mat-autocomplete
-            #clientAuto="matAutocomplete"
-            [displayWith]="clientLabel"
-            (optionSelected)="pickClient($event.option.value)"
-          >
-            @for (c of filteredClients(); track c.id) {
-              <mat-option [value]="c.id">{{ c.clientCode }} · {{ c.name }}</mat-option>
-            } @empty {
-              <mat-option disabled>No matching client</mat-option>
-            }
-          </mat-autocomplete>
-          @if (clientsError()) {
-            <mat-error>{{ clientsError() }}</mat-error>
-          }
-        </mat-form-field>
+        <app-search-select
+          class="picker"
+          label="Client"
+          placeholder="Search by code or name"
+          emptyText="No matching client"
+          [explicitSearch]="true"
+          [options]="clientOptions()"
+          [error]="clientsError()"
+          [(value)]="clientId"
+        />
       </ng-template>
       <ng-template #backTitle>
         <button class="back-btn" mat-button type="button" (click)="section.set(null)">
@@ -238,8 +210,6 @@ interface StaffRow {
     }
     .picker {
       width: min(22rem, 100%);
-      --mat-form-field-container-height: 40px;
-      --mat-form-field-container-vertical-padding: 8px;
     }
     .hint {
       color: var(--mat-sys-on-surface-variant);
@@ -376,37 +346,13 @@ export class PasswordManagerPage {
   // Clients
   protected readonly clients = signal<Client[]>([]);
   protected readonly clientsError = signal<string | null>(null);
-  protected readonly clientId = signal<string | null>(null);
+  protected readonly clientId = signal('');
   protected readonly selectedClient = computed(
     () => this.clients().find((c) => c.id === this.clientId()) ?? null,
   );
-  protected readonly clientText = signal('');
-  protected readonly filteredClients = computed(() => {
-    const q = this.clientText().trim().toLowerCase();
-    const all = this.clients();
-    if (!q || this.selectedClient()) return all;
-    return all.filter((c) => `${c.clientCode} ${c.name}`.toLowerCase().includes(q));
-  });
-
-  protected readonly clientLabel = (id: string | null): string => {
-    const c = this.clients().find((x) => x.id === id);
-    return c ? `${c.clientCode} · ${c.name}` : '';
-  };
-
-  protected onClientInput(text: string): void {
-    this.clientText.set(text);
-    this.clientId.set(null);
-  }
-
-  protected pickClient(id: string): void {
-    this.clientId.set(id);
-    this.clientText.set(this.clientLabel(id));
-  }
-
-  protected clearClient(): void {
-    this.clientText.set('');
-    this.clientId.set(null);
-  }
+  protected readonly clientOptions = computed(() =>
+    this.clients().map((c) => ({ value: c.id, label: `${c.clientCode} · ${c.name}`, shortLabel: c.name })),
+  );
 
   // Lock: the page opens only after the admin re-enters their login password (checked by the
   // server). It locks again on demand and whenever the page is left. The password is never kept.
@@ -445,8 +391,7 @@ export class PasswordManagerPage {
     this.items.set([]);
     this.total.set(0);
     this.clients.set([]);
-    this.clientId.set(null);
-    this.clientText.set('');
+    this.clientId.set('');
   }
 
   protected open(section: 'staff' | 'clients'): void {

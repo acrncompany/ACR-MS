@@ -61,7 +61,7 @@ type Row = {
   name: string;
   city: string | null;
   district: string | null;
-  pinCode: string | null;
+  pinCode: number | null;
   state: string | null;
   country: string | null;
   landmark: string | null;
@@ -288,6 +288,14 @@ export class PrismaClientsRepository extends ClientsRepository {
       });
       await this.audit.executeIn(tx, { ...audit, entity: 'client', entityId: id });
     });
+  }
+
+  async branchOf(id: string): Promise<string | null> {
+    const row = await this.prisma.client.client.findFirst({
+      where: { id, deletedAt: null },
+      select: { branchId: true },
+    });
+    return row?.branchId ?? null;
   }
 
   async countTouchedBy(userId: string): Promise<number> {

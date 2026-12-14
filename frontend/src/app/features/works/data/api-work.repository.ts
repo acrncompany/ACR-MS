@@ -22,6 +22,10 @@ export class ApiWorkRepository extends WorkRepository {
     return this.http.get<Page<WorkEntry>>(this.base, { params });
   }
 
+  options(): Observable<WorkEntry[]> {
+    return this.http.get<WorkEntry[]>(`${this.base}/options`);
+  }
+
   nextCode(): Observable<string> {
     return this.http.get<{ code: string }>(`${this.base}/next-code`).pipe(map((r) => r.code));
   }

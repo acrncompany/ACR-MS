@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, Injector, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  Injector,
+  signal,
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -64,12 +71,6 @@ import { OrganisationTypeDialog } from './organisation-type-dialog';
     </app-data-page>
   `,
   styles: `
-    .new-item {
-      --mat-button-filled-container-shape: 0;
-      --mat-button-filled-horizontal-padding: 12px;
-      --mat-button-filled-container-color: var(--brand-deep);
-      --mat-button-filled-label-text-color: #ffffff;
-    }
     .label {
       display: inline-block;
       line-height: 1.2;

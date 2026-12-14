@@ -1,8 +1,11 @@
+import { FormActions } from '../../../shared/components/form-actions/form-actions';
+import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatDatepickerModule } from '@angular/material/datepicker';
+import { DateMask } from '../../../shared/utils/date-mask.directive';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -10,7 +13,7 @@ import { MatRadioModule } from '@angular/material/radio';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Observable, catchError, concatMap, from, map, of, toArray } from 'rxjs';
 import { toApiError } from '../../../core/http/api-error';
 import { PageHeader } from '../../../shared/components/page-header/page-header';
@@ -24,6 +27,7 @@ import {
   IdProofType,
   MARITAL_LABELS,
   PERSON_LABELS,
+  PERSON_ROUTES,
   PendingDocument,
   PersonInput,
   PersonKind,
@@ -35,7 +39,6 @@ import { showDocument } from './document-viewer-dialog';
 
 const notBlank = [Validators.required, Validators.pattern(/\S/)];
 const MOB_NO = /^[0-9+\-\s]{8,15}$/;
-const PIN_CODE = /^[0-9]{4,10}$/;
 const IFSC = /^[A-Za-z]{4}0[A-Za-z0-9]{6}$/;
 const ACCOUNT_NUMBER = /^[0-9A-Za-z]{5,34}$/;
 
@@ -52,11 +55,13 @@ const DOCUMENT_LABELS: Record<DocumentKind, string> = {
 @Component({
   selector: 'app-person-form-page',
   imports: [
+    FormActions,
     AdditionalDocuments,
     DocumentPicker,
     MatButtonModule,
     MatCardModule,
     MatDatepickerModule,
+    DateMask,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
@@ -64,11 +69,14 @@ const DOCUMENT_LABELS: Record<DocumentKind, string> = {
     MatSelectModule,
     PageHeader,
     ReactiveFormsModule,
-    RouterLink,
   ],
-  providers: [provideDayFirstDatepicker()],
+  providers: [
+    provideDayFirstDatepicker(),
+    { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: { subscriptSizing: 'dynamic' } },
+  ],
   templateUrl: './person-form-page.html',
   styleUrl: './person-form-page.scss',
+  host: { class: 'form-page' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PersonFormPage {
@@ -82,10 +90,9 @@ export class PersonFormPage {
   private readonly personId = this.route.paramMap.get('id');
   protected readonly editing = this.personId !== null;
   protected readonly labels = PERSON_LABELS[this.kind];
-  protected readonly backLink = this.kind === 'employee' ? '/hr/people' : '/hr/people/articles';
+  protected readonly backLink = PERSON_ROUTES[this.kind].list;
   /** Cancel goes back to the record when editing, to the list when creating. */
-  private readonly recordBase =
-    this.kind === 'employee' ? '/hr/people/employees' : '/hr/people/articles';
+  private readonly recordBase = PERSON_ROUTES[this.kind].base;
   protected readonly cancelLink = this.personId
     ? `${this.recordBase}/${this.personId}`
     : this.backLink;
@@ -116,7 +123,9 @@ export class PersonFormPage {
   /** Chosen files, uploaded after the record is saved. */
   private readonly files = signal<Partial<Record<DocumentKind, File>>>({});
 
-  protected readonly form = inject(FormBuilder).nonNullable.group({
+  private readonly fb = inject(FormBuilder).nonNullable;
+
+  protected readonly form = this.fb.group({
     firstName: ['', notBlank],
     lastName: [''],
     email: ['', Validators.email],
@@ -130,7 +139,10 @@ export class PersonFormPage {
     houseName: [''],
     postOffice: [''],
     district: [''],
-    pinCode: ['', Validators.pattern(PIN_CODE)],
+    pinCode: this.fb.control<number | null>(null, [
+      Validators.min(1000),
+      Validators.max(999999999),
+    ]),
     state: [''],
     emergencyName: [''],
     emergencyRelation: [''],
@@ -225,7 +237,7 @@ export class PersonFormPage {
         houseName: text(v.houseName),
         postOffice: text(v.postOffice),
         district: text(v.district),
-        pinCode: text(v.pinCode),
+        pinCode: v.pinCode,
         state: text(v.state),
       },
       emergencyContact: {

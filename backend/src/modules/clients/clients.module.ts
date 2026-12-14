@@ -6,6 +6,7 @@ import { ClientsRepository } from './domain/clients.repository.js';
 import {
   CountUserClientFootprintUseCase,
   CreateClientUseCase,
+  FindClientBranchUseCase,
   GetClientReferenceDataUseCase,
   GetClientUseCase,
   ListClientsUseCase,
@@ -28,7 +29,8 @@ import { ClientsController } from './presentation/clients.controller.js';
     UpdateClientUseCase,
     SetClientActiveUseCase,
     CountUserClientFootprintUseCase,
+    FindClientBranchUseCase,
   ],
-  exports: [CountUserClientFootprintUseCase],
+  exports: [CountUserClientFootprintUseCase, FindClientBranchUseCase],
 })
 export class ClientsModule {}

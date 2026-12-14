@@ -48,6 +48,16 @@ export class PrismaWorksRepository extends WorksRepository {
     return { items: rows.map(toRecord), total, page: query.page, pageSize: query.pageSize };
   }
 
+  async options(): Promise<WorkRecord[]> {
+    const rows = await this.prisma.client.complianceLaw.findMany({
+      where: { deletedAt: null },
+      select: SELECT,
+      orderBy: [{ label: 'asc' }, { code: 'asc' }],
+      take: 2000,
+    });
+    return rows.map(toRecord);
+  }
+
   peekNextCode(): Promise<string> {
     return this.prisma.tx((tx) => peekNextCode(tx, 'work'));
   }

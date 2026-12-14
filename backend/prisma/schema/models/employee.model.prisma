@@ -18,7 +18,7 @@ model Employee {
   houseName                String         @default("")
   postOffice               String         @default("")
   district                 String         @default("")
-  pinCode                  String         @default("")
+  pinCode                  Int?
   state                    String         @default("")
   // Emergency contact
   emergencyContactName     String         @default("")
