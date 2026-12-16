@@ -10,7 +10,7 @@ import {
 } from '../../../core/storage/uploaded-file.js';
 import { TenantContext } from '../../../core/tenant/tenant-context.js';
 import type { Actor } from '../../access/domain/actor.js';
-import { PeopleRepository } from './people.repository.js';
+import { EmployeeForLogin, PeopleRepository } from './people.repository.js';
 import {
   AdditionalDocumentInfo,
   HrDepartmentRecord,
@@ -433,5 +433,18 @@ export class GetHrAdditionalDocumentUseCase {
     const data = file ? await this.storage.get(file.key) : null;
     if (!file || !data) throw new NotFoundError('No such file');
     return { fileName: file.fileName, mime: file.mime, data };
+  }
+}
+
+/**
+ * Public entry point for the staff module: the employee a login is linked to (users.employeeId).
+ * Null when there is no such non-deleted employee in the current tenant.
+ */
+@Injectable()
+export class FindEmployeeForLoginUseCase {
+  constructor(private readonly people: PeopleRepository) {}
+
+  execute(id: string): Promise<EmployeeForLogin | null> {
+    return this.people.findEmployeeForLogin(id);
   }
 }

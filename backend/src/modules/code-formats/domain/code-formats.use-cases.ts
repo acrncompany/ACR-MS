@@ -24,7 +24,6 @@ export interface CodeFormatEntry {
 }
 
 const SEQUENCE_ENTITIES: ReadonlyArray<{ kind: CodeKind; entity: string; usedIn: string }> = [
-  { kind: 'employee', entity: 'Staff (login accounts)', usedIn: 'Admin > Users' },
   { kind: 'client', entity: 'Clients', usedIn: 'Clients, Work Sheets' },
   { kind: 'organisationType', entity: 'Organisation types', usedIn: 'Masters > Organisations' },
   { kind: 'work', entity: 'Works (laws and compliances)', usedIn: 'Masters > Works' },

@@ -3,6 +3,11 @@ import type { Request, Response } from 'express';
 import { AppConfig } from '../../../core/config/app-config.js';
 import { UnauthorizedError } from '../../../core/errors/app-error.js';
 import { ZodValidationPipe } from '../../../core/validation/zod-validation.pipe.js';
+import type { InviteSummary } from '../../tenant/domain/tenant-admin.types.js';
+import {
+  AcceptOwnerInviteUseCase,
+  InspectOwnerInviteUseCase,
+} from '../domain/accept-invite.use-case.js';
 import type { AuthIdentity } from '../domain/auth.types.js';
 import { LoginUseCase } from '../domain/login.use-case.js';
 import { LogoutAllUseCase, LogoutUseCase } from '../domain/logout.use-cases.js';
@@ -23,6 +28,12 @@ import {
   type ChangePasswordDto,
   type ConfirmPasswordDto,
 } from './change-password.dto.js';
+import {
+  acceptInviteSchema,
+  inspectInviteSchema,
+  type AcceptInviteDto,
+  type InspectInviteDto,
+} from './accept-invite.dto.js';
 import { CsrfGuard } from './guards.js';
 import { loginSchema, type LoginDto } from './login.dto.js';
 
@@ -44,13 +55,15 @@ export class AuthController {
     private readonly me: MeUseCase,
     private readonly changePassword: ChangePasswordUseCase,
     private readonly confirmPassword: ConfirmOwnPasswordUseCase,
+    private readonly inspectInvite: InspectOwnerInviteUseCase,
+    private readonly acceptInvite: AcceptOwnerInviteUseCase,
     config: AppConfig,
   ) {
     this.cookie = new RefreshCookie(config);
   }
 
   @Public()
-  @AuthThrottle('login')
+  @AuthThrottle('signIn')
   @Post('login')
   @HttpCode(200)
   async signIn(
@@ -59,7 +72,13 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<
     AccessTokenBody & {
-      user: { id: string; name: string; email: string; mustChangePassword: boolean };
+      user: {
+        id: string;
+        name: string;
+        username: string;
+        email: string | null;
+        mustChangePassword: boolean;
+      };
     }
   > {
     const result = await this.login.execute({ ...body, client: clientContext(req) });
@@ -132,6 +151,31 @@ export class AuthController {
     @Req() req: Request,
   ): Promise<void> {
     await this.confirmPassword.execute(auth, body.password, clientContext(req));
+  }
+
+  /** Public: the owner invite behind a link (the token is sent in the body, never the URL). */
+  @Public()
+  @AuthThrottle('login')
+  @UseGuards(CsrfGuard)
+  @Post('invite/inspect')
+  @HttpCode(200)
+  inspectOwnerInvite(
+    @Body(new ZodValidationPipe(inspectInviteSchema)) body: InspectInviteDto,
+  ): Promise<InviteSummary> {
+    return this.inspectInvite.execute(body.token);
+  }
+
+  /** Public: the tenant owner sets a password with the one-time invite. */
+  @Public()
+  @AuthThrottle('login')
+  @UseGuards(CsrfGuard)
+  @Post('invite/accept')
+  @HttpCode(204)
+  async acceptOwnerInvite(
+    @Body(new ZodValidationPipe(acceptInviteSchema)) body: AcceptInviteDto,
+    @Req() req: Request,
+  ): Promise<void> {
+    await this.acceptInvite.execute(body.token, body.password, clientContext(req));
   }
 
   @AllowWhilePasswordChangeRequired()

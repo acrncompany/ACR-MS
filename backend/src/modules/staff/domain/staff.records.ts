@@ -1,9 +1,13 @@
 export interface StaffRecord {
   id: string;
-  /** EMP-0001... Permanent, issued once, never reused. */
-  employeeCode: string;
+  /** Sign-in name (lower case), unique per tenant. */
+  username: string;
+  /** The linked People employee (optional), and its permanent code (ACR-0001). */
+  employeeId: string | null;
+  employeeCode: string | null;
   name: string;
-  email: string;
+  /** Optional contact address; never used to sign in. */
+  email: string | null;
   phone: string | null;
   address: string | null;
   /** ISO date YYYY-MM-DD. */
@@ -19,7 +23,10 @@ export interface StaffRecord {
   roleName: string | null;
   managerId: string | null;
   managerName: string | null;
-  managerCode: string | null;
+  /** The manager's username. */
+  managerUsername: string | null;
+  /** True for Board/GM positions (they see everyone). */
+  seesAll: boolean;
   active: boolean;
   mustChangePassword: boolean;
 }
@@ -34,6 +41,10 @@ export interface StaffQuery {
   active: boolean | null;
   /** null = everyone (Board, GM); otherwise the caller and their subtree. */
   scopeIds: string[] | null;
+  /** Never these users (e.g. the caller and the people above them). */
+  excludeIds?: string[];
+  /** Leave out users whose position sees everyone (Board, GM). */
+  excludeSeesAll?: boolean;
   page: number;
   pageSize: number;
 }
@@ -46,8 +57,10 @@ export interface StaffPage {
 }
 
 export interface NewStaff {
+  username: string;
+  employeeId: string | null;
   name: string;
-  email: string;
+  email: string | null;
   phone: string | null;
   address: string | null;
   dateOfBirth: string | null;
@@ -64,7 +77,7 @@ export interface NewStaff {
 
 export interface StaffChanges {
   name?: string;
-  email?: string;
+  email?: string | null;
   phone?: string | null;
   address?: string | null;
   dateOfBirth?: string | null;

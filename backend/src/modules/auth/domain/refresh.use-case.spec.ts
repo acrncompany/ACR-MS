@@ -1,3 +1,5 @@
+import type { TenantContext } from '../../../core/tenant/tenant-context.js';
+import type { FindSessionTenantUseCase } from '../../tenant/domain/resolve-tenant.use-cases.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppConfig } from '../../../core/config/app-config.js';
 import { UnauthorizedError } from '../../../core/errors/app-error.js';
@@ -63,6 +65,10 @@ function setup(
     policy as unknown as GetSessionPolicyUseCase,
     audit as unknown as RecordAuditUseCase,
     config as unknown as AppConfig,
+    {
+      execute: vi.fn().mockResolvedValue({ tenantId: 't1', canSignIn: true }),
+    } as unknown as FindSessionTenantUseCase,
+    { run: <T>(_id: string, fn: () => T): T => fn() } as unknown as TenantContext,
   );
   return { useCase, sessions, tokens, audit };
 }

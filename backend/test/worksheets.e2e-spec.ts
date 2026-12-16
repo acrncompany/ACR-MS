@@ -31,7 +31,6 @@ function env(name: string): string {
   return value;
 }
 
-const BASE_DOMAIN = process.env.TENANT_BASE_DOMAIN ?? 'localhost';
 const owner = new pg.Pool({ connectionString: env('MIGRATION_DATABASE_URL') });
 const appPool = new pg.Pool({ connectionString: env('DATABASE_URL') });
 
@@ -57,8 +56,7 @@ async function tokenFor(f: Fixture, user: FixtureUser): Promise<string> {
   if (cached) return cached;
   const res = await request(app.getHttpServer())
     .post('/api/v1/auth/login')
-    .set('Host', f.host)
-    .send({ email: user.email, password: TEST_PASSWORD });
+    .send({ firmCode: f.firmCode, username: user.username, password: TEST_PASSWORD });
   expect(res.status).toBe(200);
   const token = (res.body as { accessToken: string }).accessToken;
   tokens.set(user.id, token);
@@ -74,7 +72,6 @@ async function api(
 ): Promise<request.Response> {
   const req = request(app.getHttpServer())
     [method](`/api/v1${path}`)
-    .set('Host', f.host)
     .set('Authorization', `Bearer ${await tokenFor(f, user)}`);
   return body === undefined ? req : req.send(body as object);
 }
@@ -116,28 +113,16 @@ async function personIn(
   }
   const hash = await new ScryptPasswordHasher().hash(TEST_PASSWORD);
   const id = randomUUID();
-  const email = `${code.toLowerCase()}-${id.slice(0, 8)}@fixture.test`;
+  const username = `${code.toLowerCase()}.${id.slice(0, 8)}`;
+  const email = `${username}@fixture.test`;
   const c = await owner.connect();
   try {
     await c.query('BEGIN');
     await c.query(`SELECT set_config('app.tenant_id', $1, true)`, [f.tenantId]);
-    const n = (await c.query<{ value: number }>(`SELECT next_code_value('employee') AS value`))
-      .rows[0]!.value;
-    const employeeCode = `EMP-${String(n).padStart(4, '0')}`;
     await c.query(
-      `INSERT INTO users (id, "tenantId", email, name, "employeeCode", "passwordHash", "positionId", "managerId", "homeBranchId")
+      `INSERT INTO users (id, "tenantId", email, name, username, "passwordHash", "positionId", "managerId", "homeBranchId")
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-      [
-        id,
-        f.tenantId,
-        email,
-        `Test ${code}`,
-        employeeCode,
-        hash,
-        positionId,
-        managerId,
-        f.branchId,
-      ],
+      [id, f.tenantId, email, `Test ${code}`, username, hash, positionId, managerId, f.branchId],
     );
     await c.query(`INSERT INTO user_roles ("tenantId", "userId", "roleId") VALUES ($1, $2, $3)`, [
       f.tenantId,
@@ -149,7 +134,7 @@ async function personIn(
       [f.tenantId, id, f.branchId],
     );
     await c.query('COMMIT');
-    return { user: { id, email, employeeCode }, positionId };
+    return { user: { id, username, email }, positionId };
   } catch (error) {
     await c.query('ROLLBACK');
     throw error;
@@ -172,8 +157,8 @@ beforeAll(async () => {
   process.env.THROTTLE_LOGIN_LIMIT = '10000';
   process.env.THROTTLE_REFRESH_LIMIT = '10000';
   process.env.THROTTLE_DEFAULT_LIMIT = '10000';
-  A = await createFixture(owner, 'ws-a', BASE_DOMAIN);
-  B = await createFixture(owner, 'ws-b', BASE_DOMAIN);
+  A = await createFixture(owner, 'ws-a');
+  B = await createFixture(owner, 'ws-b');
   for (const f of [A, B]) await createClientLookups(owner, f.tenantId);
   board = await createFixtureUser(owner, A, 'board');
   boardB = await createFixtureUser(owner, B, 'board');
@@ -378,7 +363,6 @@ describe('work sheets', () => {
   it('refuses to delete staff who are on work sheets', async () => {
     const del = await request(app.getHttpServer())
       .delete(`/api/v1/users/${tm.id}`)
-      .set('Host', A.host)
       .set('Authorization', `Bearer ${await tokenFor(A, board)}`);
     expect(del.status).toBe(409);
     expect(del.body.message).toMatch(/work sheets/);

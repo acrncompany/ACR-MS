@@ -1,0 +1,22 @@
+/// Super admin of the platform app (platform.<domain>). GLOBAL: no tenantId, no RLS. Created only
+/// with `npm run platform:create-admin`; never seeded. Deactivated with isActive (no deletedAt).
+model PlatformUser {
+  id                 String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  name               String
+  /// Always lowercase (CHECK constraint). Unique across the platform.
+  email              String    @unique
+  passwordHash       String
+  isActive           Boolean   @default(true)
+  mustChangePassword Boolean   @default(false)
+  failedLogins       Int       @default(0)
+  lockedUntil        DateTime? @db.Timestamptz(3)
+  lastLoginAt        DateTime? @db.Timestamptz(3)
+  createdAt          DateTime  @default(now()) @db.Timestamptz(3)
+  createdBy          String?   @db.Uuid
+  updatedAt          DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+
+  sessions  PlatformSession[]
+  auditLogs PlatformAuditLog[]
+
+  @@map("platform_users")
+}

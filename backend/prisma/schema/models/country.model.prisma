@@ -16,6 +16,7 @@ model Country {
   regions   Region[]
   companies Company[]
   branches  Branch[]
+  tenants   Tenant[]
 
   @@index([currencyCode])
   @@map("countries")

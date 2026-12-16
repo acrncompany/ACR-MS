@@ -33,9 +33,9 @@ export default tseslint.config(
     rules: { 'no-restricted-imports': 'off' },
   },
   {
-    // Only the tenant module (and future admin modules) may use the unscoped client.
+    // Only the tenant module and the platform (super admin) module may use the unscoped client.
     files: ['src/modules/**/*.ts'],
-    ignores: ['src/modules/tenant/**', 'src/modules/admin/**'],
+    ignores: ['src/modules/tenant/**', 'src/modules/platform/**'],
     rules: {
       'no-restricted-imports': [
         'error',

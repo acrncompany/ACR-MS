@@ -54,7 +54,26 @@ export class AllExceptionsFilter implements ExceptionFilter {
         message: exception.message,
       };
     }
+    // Body-parser errors (body too large, malformed JSON, ...) are `http-errors` with a 4xx status
+    // and `expose: true`; their message is safe to show.
+    const clientError = asExposedClientError(exception);
+    if (clientError) return clientError;
     // Never leak internals for unknown errors.
     return { statusCode: 500, code: 'INTERNAL_ERROR', message: 'Internal server error' };
   }
+}
+
+function asExposedClientError(exception: unknown): ErrorBody | null {
+  if (typeof exception !== 'object' || exception === null) return null;
+  const { status, expose, message } = exception as {
+    status?: unknown;
+    expose?: unknown;
+    message?: unknown;
+  };
+  if (typeof status !== 'number' || status < 400 || status >= 500 || expose !== true) return null;
+  return {
+    statusCode: status,
+    code: status === 413 ? 'PAYLOAD_TOO_LARGE' : 'HTTP_ERROR',
+    message: typeof message === 'string' ? message : 'Bad request',
+  };
 }

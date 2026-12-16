@@ -4,9 +4,10 @@ import { durationToSeconds, parseEnv } from './env.schema.js';
 const valid = {
   DATABASE_URL: 'postgresql://u:p@localhost:5432/db',
   JWT_SECRET: 'x'.repeat(32),
-  TENANT_BASE_DOMAIN: 'localhost',
+  PLATFORM_JWT_SECRET: 'p'.repeat(32),
+  APP_URL: 'http://localhost:4300/',
+  PLATFORM_ORIGIN: 'http://platform.localhost:4301',
   CREDENTIAL_MASTER_KEY: Buffer.alloc(32, 7).toString('base64'),
-  CORS_ORIGINS: 'http://localhost:4200, http://localhost:4300',
 };
 
 describe('parseEnv', () => {
@@ -16,17 +17,33 @@ describe('parseEnv', () => {
     expect(durationToSeconds(env.JWT_EXPIRES_IN)).toBe(900);
   });
 
-  it('splits CORS origins', () => {
-    expect(parseEnv(valid).CORS_ORIGINS).toEqual([
-      'http://localhost:4200',
-      'http://localhost:4300',
-    ]);
+  it('takes the app and platform origins, dropping a trailing slash', () => {
+    const env = parseEnv(valid);
+    expect(env.APP_URL).toBe('http://localhost:4300');
+    expect(env.PLATFORM_ORIGIN).toBe('http://platform.localhost:4301');
+  });
+
+  it('rejects an app or platform URL that is not a bare origin', () => {
+    expect(() => parseEnv({ ...valid, APP_URL: 'http://localhost:4300/app' })).toThrow(/APP_URL/);
+    expect(() => parseEnv({ ...valid, APP_URL: 'localhost:4300' })).toThrow(/APP_URL/);
+    expect(() => parseEnv({ ...valid, PLATFORM_ORIGIN: 'ftp://platform.localhost' })).toThrow(
+      /PLATFORM_ORIGIN/,
+    );
   });
 
   it('rejects a missing JWT secret (no fallback)', () => {
     const rest: Record<string, string | undefined> = { ...valid };
     delete rest['JWT_SECRET'];
     expect(() => parseEnv(rest)).toThrow(/JWT_SECRET/);
+  });
+
+  it('requires a platform JWT secret that differs from the tenant one', () => {
+    const rest: Record<string, string | undefined> = { ...valid };
+    delete rest['PLATFORM_JWT_SECRET'];
+    expect(() => parseEnv(rest)).toThrow(/PLATFORM_JWT_SECRET/);
+    expect(() => parseEnv({ ...valid, PLATFORM_JWT_SECRET: valid.JWT_SECRET })).toThrow(
+      /must differ/,
+    );
   });
 
   it('rejects a JWT secret shorter than 32 characters', () => {

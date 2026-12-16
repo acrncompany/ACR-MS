@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { TenantTransaction } from '../../../core/database/prisma.service.js';
 import { AppError, UnauthorizedError, ValidationError } from '../../../core/errors/app-error.js';
 import { utcNow } from '../../../core/utils/clock.js';
 import { RecordAuditUseCase } from '../../audit/domain/record-audit.use-case.js';
@@ -28,7 +29,8 @@ export class PrepareNewPasswordUseCase {
   async execute(input: {
     password?: string;
     generate?: boolean;
-    email: string;
+    username: string;
+    email: string | null;
     name: string;
   }): Promise<PreparedPassword> {
     const generated = input.generate === true;
@@ -36,7 +38,7 @@ export class PrepareNewPasswordUseCase {
       throw new ValidationError('Provide either a password or generateTemporaryPassword, not both');
     }
     const plain = generated ? generateTemporaryPassword() : (input.password as string);
-    assertStrongPassword(plain, { email: input.email, name: input.name });
+    assertStrongPassword(plain, { username: input.username, email: input.email, name: input.name });
     return { plain, hash: await this.hasher.hash(plain), generated };
   }
 }
@@ -48,6 +50,11 @@ export class RevokeUserSessionsUseCase {
 
   execute(userId: string, reason: string): Promise<number> {
     return this.sessions.revokeAllForUser(userId, reason, utcNow());
+  }
+
+  /** Inside the caller's transaction: the revoke commits or rolls back with the change. */
+  executeIn(tx: TenantTransaction, userId: string, reason: string): Promise<number> {
+    return this.sessions.revokeAllForUserIn(tx, userId, reason, utcNow());
   }
 }
 
@@ -61,7 +68,7 @@ export class VerifyUserPasswordUseCase {
 
   async execute(userId: string, password: string): Promise<boolean> {
     const user = await this.findUser.execute(userId);
-    if (!user) return false;
+    if (!user?.passwordHash) return false;
     return this.hasher.verify(password, user.passwordHash);
   }
 }
@@ -113,7 +120,10 @@ export class ChangePasswordUseCase {
   ): Promise<void> {
     const user = await this.findUser.execute(identity.userId);
     if (!user) throw new UnauthorizedError(AUTH_REQUIRED);
-    if (!(await this.hasher.verify(input.currentPassword, user.passwordHash))) {
+    if (
+      !user.passwordHash ||
+      !(await this.hasher.verify(input.currentPassword, user.passwordHash))
+    ) {
       await this.audit.execute({
         action: 'auth.password.change.failure',
         entity: 'user',
@@ -124,7 +134,11 @@ export class ChangePasswordUseCase {
       });
       throw new UnauthorizedError('Current password is incorrect');
     }
-    assertStrongPassword(input.newPassword, { email: user.email, name: user.name });
+    assertStrongPassword(input.newPassword, {
+      username: user.username,
+      email: user.email,
+      name: user.name,
+    });
     if (await this.hasher.verify(input.newPassword, user.passwordHash)) {
       throw new ValidationError('The new password must differ from the current one');
     }

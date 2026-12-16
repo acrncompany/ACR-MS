@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ConflictError, NotFoundError, ValidationError } from '../../../core/errors/app-error.js';
 import { issueCode, peekNextCode } from '../../../core/codes/code-sequence.js';
-import { mapIntegrityError } from '../../../core/database/db-errors.js';
+import { mapIntegrityError, prismaCode } from '../../../core/database/db-errors.js';
 import { PrismaService } from '../../../core/database/prisma.service.js';
 import { RecordAuditUseCase } from '../../audit/domain/record-audit.use-case.js';
 import { PeopleRepository } from '../domain/people.repository.js';
@@ -277,6 +277,21 @@ export class PrismaPeopleRepository extends PeopleRepository {
     super();
   }
 
+  async findEmployeeForLogin(id: string) {
+    const row = await this.prisma.client.employee.findFirst({
+      where: { id, deletedAt: null },
+      select: { id: true, code: true, firstName: true, lastName: true, active: true },
+    });
+    return row
+      ? {
+          id: row.id,
+          code: row.code,
+          name: `${row.firstName} ${row.lastName}`.trim(),
+          active: row.active,
+        }
+      : null;
+  }
+
   // ---------------------------------------------------------------- lists
   async listDepartments(query: PeopleQuery): Promise<PeoplePage<HrDepartmentRecord>> {
     const where = { deletedAt: null, ...search(query.q, ['name', 'code']) };
@@ -391,10 +406,10 @@ export class PrismaPeopleRepository extends PeopleRepository {
   async employeeOptions(): Promise<HrOption[]> {
     const rows = await this.prisma.client.employee.findMany({
       where: { deletedAt: null, active: true },
-      select: { id: true, firstName: true, lastName: true },
+      select: { id: true, code: true, firstName: true, lastName: true },
       orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }],
     });
-    return rows.map((r) => ({ id: r.id, name: fullName(r) }));
+    return rows.map((r) => ({ id: r.id, name: fullName(r), code: r.code }));
   }
 
   // ---------------------------------------------------------------- code previews
@@ -653,6 +668,14 @@ export class PrismaPeopleRepository extends PeopleRepository {
         ].filter((key): key is string => !!key);
       });
     } catch (error) {
+      // The managers were checked above, so the only other row that can still point at an
+      // employee is a staff sign-in account (users.employeeId, even a deactivated one).
+      if (kind === 'employee' && prismaCode(error) === 'P2003') {
+        throw new ConflictError(
+          'This employee has a sign-in account. An employee with a login is kept; deactivate the login instead.',
+          'HAS_LOGIN',
+        );
+      }
       return mapIntegrityError(error, {
         unique: 'Cannot delete this record',
         reference: 'This record is still referenced by other records',

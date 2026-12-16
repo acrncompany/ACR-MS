@@ -8,6 +8,7 @@ import {
   CreateHrDesignationUseCase,
   CreateHrPersonUseCase,
   DeleteHrPersonUseCase,
+  FindEmployeeForLoginUseCase,
   GetHrAdditionalDocumentUseCase,
   GetHrDocumentUseCase,
   GetHrPersonUseCase,
@@ -39,10 +40,12 @@ import { PeopleController } from './presentation/people.controller.js';
     BulkCreateHrPeopleUseCase,
     UpdateHrPersonUseCase,
     DeleteHrPersonUseCase,
+    FindEmployeeForLoginUseCase,
     UploadHrDocumentUseCase,
     GetHrDocumentUseCase,
     UploadHrAdditionalDocumentUseCase,
     GetHrAdditionalDocumentUseCase,
   ],
+  exports: [FindEmployeeForLoginUseCase],
 })
 export class PeopleModule {}

@@ -14,23 +14,26 @@ import { ZodValidationPipe } from '../../../core/validation/zod-validation.pipe.
 import type { Actor } from '../../access/domain/actor.js';
 import { CurrentActor, RequirePermission } from '../../access/presentation/permissions.js';
 import {
+  ChangeStaffUsernameUseCase,
   CreateStaffUseCase,
   DeleteStaffUseCase,
   GetStaffUseCase,
   ListAssignableStaffUseCase,
   ListCreatablePositionsUseCase,
+  ListResettableStaffUseCase,
   ListStaffUseCase,
-  PeekStaffCodeUseCase,
   ResetStaffPasswordUseCase,
   SetStaffActiveUseCase,
   UpdateStaffUseCase,
 } from '../domain/staff.use-cases.js';
 import {
+  changeUsernameSchema,
   createStaffSchema,
   listStaffQuerySchema,
   resetPasswordSchema,
   staffIdParam,
   updateStaffSchema,
+  type ChangeUsernameDto,
   type CreateStaffDto,
   type ListStaffQuery,
   type ResetPasswordDto,
@@ -51,8 +54,9 @@ export class StaffController {
     private readonly updateStaff: UpdateStaffUseCase,
     private readonly setActive: SetStaffActiveUseCase,
     private readonly deleteStaff: DeleteStaffUseCase,
-    private readonly peekCode: PeekStaffCodeUseCase,
     private readonly resetPassword: ResetStaffPasswordUseCase,
+    private readonly resettable: ListResettableStaffUseCase,
+    private readonly changeUsername: ChangeStaffUsernameUseCase,
   ) {}
 
   @RequirePermission('users.view')
@@ -77,11 +81,14 @@ export class StaffController {
     return { positionIds: await this.creatablePositions.execute(actor) };
   }
 
-  /** Preview only (the employee code is issued when the person is saved). */
-  @RequirePermission('users.create')
-  @Get('next-code')
-  nextCode() {
-    return this.peekCode.execute();
+  /** Password Manager: everyone the caller may reset (not themselves, not people above them). */
+  @RequirePermission('users.reset_password')
+  @Get('resettable')
+  resettableUsers(
+    @Query(new ZodValidationPipe(listStaffQuerySchema)) query: ListStaffQuery,
+    @CurrentActor() actor: Actor,
+  ) {
+    return this.resettable.execute(actor, query);
   }
 
   @RequirePermission('users.view')
@@ -110,6 +117,17 @@ export class StaffController {
     @CurrentActor() actor: Actor,
   ) {
     return this.updateStaff.execute(actor, id, body);
+  }
+
+  /** Audited (before/after); refuses taken names and names shaped like someone else's code. */
+  @RequirePermission('users.edit')
+  @Patch(':id/username')
+  setUsername(
+    @Param('id', idParam) id: string,
+    @Body(new ZodValidationPipe(changeUsernameSchema)) body: ChangeUsernameDto,
+    @CurrentActor() actor: Actor,
+  ) {
+    return this.changeUsername.execute(actor, id, body.username);
   }
 
   @RequirePermission('users.deactivate')

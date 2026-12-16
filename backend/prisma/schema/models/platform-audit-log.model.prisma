@@ -1,0 +1,27 @@
+/// Every platform action (login, tenant create/update/suspend/reactivate, invite resend, ...).
+/// Append-only: UPDATE/DELETE/TRUNCATE are blocked by trigger and acrms_app has INSERT and SELECT
+/// only. GLOBAL: no RLS; `tenantId` is the tenant acted on, if any.
+model PlatformAuditLog {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  /// Platform user; null for system actions (e.g. the bootstrap CLI).
+  actorId    String?  @db.Uuid
+  action     String
+  targetType String
+  targetId   String?
+  tenantId   String?  @db.Uuid
+  reason     String?
+  ip         String?  @db.Inet
+  userAgent  String?
+  before     Json?
+  after      Json?
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  actor  PlatformUser? @relation(fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  tenant Tenant?       @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([createdAt(sort: Desc)])
+  @@index([tenantId, createdAt(sort: Desc)])
+  @@index([actorId])
+  @@index([targetType, targetId])
+  @@map("platform_audit_logs")
+}

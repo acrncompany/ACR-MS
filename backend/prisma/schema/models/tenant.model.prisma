@@ -1,16 +1,67 @@
 /// Root of the multi-tenant hierarchy (no tenantId). RLS limits acrms_app to the current
-/// tenant's own row; resolving a tenant by subdomain before login goes through the
-/// SECURITY DEFINER function resolve_tenant_by_slug(slug).
+/// tenant's own row; resolving a tenant by its Firm ID (firmCode) at sign-in goes through the
+/// SECURITY DEFINER function resolve_tenant_by_firm_code(code).
+///
+/// Created only by the platform app (TenantProvisioningService). Idle timeout and session limits
+/// stay in tenant_settings, code prefixes in code_formats; the first Company copies the region
+/// fields below.
 model Tenant {
-  id        String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  name      String
-  /// Subdomain / lookup key, e.g. "acr" for acr.example.com. Lowercase (CHECK constraint).
-  slug      String       @unique
-  status    TenantStatus @default(ACTIVE)
-  createdAt DateTime     @default(now()) @db.Timestamptz(3)
-  createdBy String?      @db.Uuid
-  updatedAt DateTime     @default(now()) @updatedAt @db.Timestamptz(3)
-  deletedAt DateTime?    @db.Timestamptz(3)
+  id             String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  /// Display name.
+  name           String
+  legalName      String
+  /// Firm ID typed at sign-in, e.g. "ACR". Stored upper case (CHECK: A-Z and 0-9, 3-12
+  /// characters), so it is unique case-insensitively. Set at creation, never changed (trigger).
+  firmCode       String       @unique
+  /// Prefix of the People code series (employees + articles), e.g. "ACR" -> ACR-0001. CHECK: A-Z
+  /// and 0-9, 2-10 characters. Editable only while the tenant has no employees or articles.
+  employeeCodePrefix String   @default("ACR")
+  status         TenantStatus @default(ACTIVE)
+  /// Optimistic lock for the platform's settings edit: +1 on every settings change.
+  version        Int          @default(1)
+  /// ISO 3166-1 alpha-2
+  countryCode    String       @db.Char(2)
+  /// ISO 4217
+  currencyCode   String       @db.Char(3)
+  /// IANA zone, e.g. Asia/Kolkata
+  timeZone       String
+  /// dd/MM/yyyy, MM/dd/yyyy or yyyy-MM-dd (CHECK constraint)
+  dateFormat     String
+  /// 1-12 (CHECK constraint)
+  fyStartMonth   Int          @db.SmallInt
+  addressLine1   String?
+  addressLine2   String?
+  city           String?
+  state          String?
+  postalCode     String?
+  pan            String?
+  gstin          String?
+  planId         String?      @db.Uuid
+  /// Required while status = TRIAL (CHECK constraint).
+  trialEndsAt    DateTime?    @db.Timestamptz(3)
+  billingName    String?
+  billingEmail   String?
+  billingPhone   String?
+  /// null = unlimited (or the plan's limit); otherwise > 0.
+  maxUsers       Int?
+  maxBranches    Int?
+  maxStorageMb   Int?
+  /// Module keys the tenant may use (validated against the backend module catalogue).
+  enabledModules String[]     @default([])
+  /// Tenant tightening of the password policy, e.g. { "minLength": 14 }. {} = platform policy.
+  passwordRules  Json         @default("{}")
+  /// Storage KEY of the logo (never a URL).
+  logoKey        String?
+  /// #RRGGBB (CHECK constraint)
+  primaryColor   String?
+  createdAt      DateTime     @default(now()) @db.Timestamptz(3)
+  createdBy      String?      @db.Uuid
+  updatedAt      DateTime     @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt      DateTime?    @db.Timestamptz(3)
+
+  country  Country  @relation(fields: [countryCode], references: [isoCode], onDelete: Restrict, onUpdate: Restrict)
+  currency Currency @relation(fields: [currencyCode], references: [code], onDelete: Restrict, onUpdate: Restrict)
+  plan     Plan?    @relation(fields: [planId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   settings          TenantSettings?
   companies         Company[]
@@ -43,6 +94,11 @@ model Tenant {
   workSheets        WorkSheet[]
   workSheetWorks    WorkSheetWork[]
   workSheetHistory  WorkSheetHistory[]
+  invites           TenantInvite[]
+  platformAuditLogs PlatformAuditLog[]
 
+  @@index([countryCode])
+  @@index([currencyCode])
+  @@index([planId])
   @@map("tenants")
 }

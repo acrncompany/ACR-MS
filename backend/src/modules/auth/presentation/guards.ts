@@ -3,8 +3,10 @@ import { Reflector } from '@nestjs/core';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import type { Request } from 'express';
 import { AppError, ForbiddenError, UnauthorizedError } from '../../../core/errors/app-error.js';
+import { PLATFORM_ROUTE_KEY } from '../../../core/http/platform-route.js';
 import { TenantContext } from '../../../core/tenant/tenant-context.js';
 import { AUTH_REQUIRED } from '../domain/auth.types.js';
+import { bearerToken } from './bearer-token.js';
 import { AuthenticateRequestUseCase } from '../domain/authenticate-request.use-case.js';
 import {
   ALLOW_PASSWORD_CHANGE_KEY,
@@ -16,8 +18,9 @@ import {
 
 /**
  * Global guard: every route needs a valid access token unless it is marked @Public().
- * The tenant context itself is set earlier by the tenant middleware from the HOST (so RLS
- * applies to everything below); this guard only accepts tokens that belong to that tenant.
+ * TenantFromTokenMiddleware already set the tenant context from the verified token; this guard
+ * accepts the request only when the token's session row is live in that tenant (RLS), its user
+ * ACTIVE and the tenant allowed to sign in. The host plays no part.
  */
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
@@ -33,6 +36,9 @@ export class JwtAuthGuard implements CanActivate {
       context.getClass(),
     ]);
     if (isPublic) return true;
+    // Platform routes are authenticated by the platform module's own guard (another secret,
+    // another audience): a tenant token never opens them.
+    if (isPlatformRoute(this.reflector, context)) return true;
 
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
     const token = bearerToken(request);
@@ -43,12 +49,15 @@ export class JwtAuthGuard implements CanActivate {
   }
 }
 
-function bearerToken(request: Request): string | null {
-  const header = request.headers.authorization;
-  if (typeof header !== 'string') return null;
-  const [scheme, token] = header.split(' ');
-  return scheme?.toLowerCase() === 'bearer' && token ? token : null;
+function isPlatformRoute(reflector: Reflector, context: ExecutionContext): boolean {
+  return (
+    reflector.getAllAndOverride<boolean | undefined>(PLATFORM_ROUTE_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]) === true
+  );
 }
+
 
 /**
  * Runs after JwtAuthGuard. While the signed-in user still has a temporary password, only the
@@ -86,10 +95,24 @@ export class CsrfGuard implements CanActivate {
   }
 }
 
-/** Rate limits are counted per host (tenant) and client IP. */
+/**
+ * Rate limits are counted per client IP (req.ip: the real client behind TRUST_PROXY hops). The
+ * sign-in route also has a per-account limit (see `loginAccountTracker`).
+ */
 @Injectable()
 export class AppThrottlerGuard extends ThrottlerGuard {
   protected override getTracker(req: Record<string, unknown>): Promise<string> {
-    return Promise.resolve(`${String(req['hostname'])}|${String(req['ip'])}`);
+    return Promise.resolve(String(req['ip']));
   }
+}
+
+/**
+ * Tracker of the per-account sign-in limit: Firm ID + username, trimmed and lower-cased, so one
+ * account cannot be guessed at from many IPs. Reads the raw body (validation runs later).
+ */
+export function loginAccountTracker(req: Record<string, unknown>): string {
+  const body = (req['body'] ?? {}) as Record<string, unknown>;
+  const part = (value: unknown) =>
+    (typeof value === 'string' ? value : '').trim().toLowerCase().slice(0, 320);
+  return `account|${part(body['firmCode'])}|${part(body['username'])}`;
 }

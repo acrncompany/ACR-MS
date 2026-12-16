@@ -2,8 +2,9 @@ import { Prisma } from '../../generated/prisma/client.js';
 import { TenantContext } from '../tenant/tenant-context.js';
 
 /**
- * Models that are NOT tenant-scoped: the tenant root itself and the global reference tables
- * (geography, currencies, permission catalogue). Every other model has tenantId.
+ * Models that are NOT tenant-scoped: the tenant root itself, the global reference tables
+ * (geography, currencies, permission catalogue, plans) and the global platform tables (only the
+ * platform module uses those). Every other model has tenantId.
  */
 const UNSCOPED_MODELS = new Set<string>([
   Prisma.ModelName.Tenant,
@@ -13,6 +14,10 @@ const UNSCOPED_MODELS = new Set<string>([
   Prisma.ModelName.District,
   Prisma.ModelName.City,
   Prisma.ModelName.Permission,
+  Prisma.ModelName.Plan,
+  Prisma.ModelName.PlatformUser,
+  Prisma.ModelName.PlatformSession,
+  Prisma.ModelName.PlatformAuditLog,
 ]);
 
 const WHERE_OPERATIONS = new Set([

@@ -1,4 +1,7 @@
+/// TRIAL and ACTIVE may sign in. SUSPENDED and CANCELLED may not; their data is kept.
 enum TenantStatus {
+  TRIAL
   ACTIVE
   SUSPENDED
+  CANCELLED
 }

@@ -13,6 +13,7 @@ import { WorksModule } from './modules/works/works.module.js';
 import { WorksheetsModule } from './modules/worksheets/worksheets.module.js';
 import { OrganizationModule } from './modules/organization/organization.module.js';
 import { PeopleModule } from './modules/people/people.module.js';
+import { PlatformModule } from './modules/platform/platform.module.js';
 import { StaffModule } from './modules/staff/staff.module.js';
 import { TenantModule } from './modules/tenant/tenant.module.js';
 import { UserModule } from './modules/user/user.module.js';
@@ -36,6 +37,7 @@ import { UserModule } from './modules/user/user.module.js';
     StaffModule,
     PeopleModule,
     WorksheetsModule,
+    PlatformModule,
   ],
 })
 export class AppModule {}

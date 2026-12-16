@@ -1,5 +1,5 @@
-/// Employee (People > Employees). Optionally has a reporting
-/// manager (another employee). Independent of staff accounts (`users`). `code` (ACR-0001..., shared with articles) is
+/// Employee (People > Employees). Optionally has a reporting manager (another employee) and
+/// optionally ONE login (`users.employeeId`). `code` (ACR-0001..., shared with articles) is
 /// permanent: issued once, never reused.
 model Employee {
   id                       String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
@@ -52,6 +52,8 @@ model Employee {
   directReports       Employee[]       @relation("EmployeeReporting")
   managedArticles     Article[]        @relation("ArticleReporting")
   additionalDocuments PersonDocument[] @relation("EmployeeDocuments")
+  /// The login(s) linked to this employee: at most one non-deleted (partial unique on users).
+  logins              User[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])

@@ -8,7 +8,7 @@ import {
   ListActiveUsersUseCase,
   SetUserPasswordUseCase,
 } from './domain/active-users.use-cases.js';
-import { FindUserByEmailUseCase } from './domain/find-user-by-email.use-case.js';
+import { FindUserByUsernameUseCase } from './domain/find-user-by-username.use-case.js';
 import { FindUserByIdUseCase } from './domain/find-user-by-id.use-case.js';
 import {
   RecordLoginFailureUseCase,
@@ -19,7 +19,7 @@ import { UserRepository } from './domain/user.repository.js';
 @Module({
   providers: [
     { provide: UserRepository, useClass: PrismaUserRepository },
-    FindUserByEmailUseCase,
+    FindUserByUsernameUseCase,
     FindUserByIdUseCase,
     RecordLoginFailureUseCase,
     RecordLoginSuccessUseCase,
@@ -31,7 +31,7 @@ import { UserRepository } from './domain/user.repository.js';
     SetUserPasswordUseCase,
   ],
   exports: [
-    FindUserByEmailUseCase,
+    FindUserByUsernameUseCase,
     FindUserByIdUseCase,
     RecordLoginFailureUseCase,
     RecordLoginSuccessUseCase,

@@ -21,9 +21,12 @@ export const ALLOW_PASSWORD_CHANGE_KEY = 'allowWhilePasswordChangeRequired';
 export const AllowWhilePasswordChangeRequired = (): CustomDecorator =>
   SetMetadata(ALLOW_PASSWORD_CHANGE_KEY, true);
 
-/** Which stricter rate limit a route uses. Routes without one use the default limit. */
+/**
+ * Which stricter rate limit a route uses. Routes without one use the default limit.
+ * login = per IP; signIn = per IP (same limit) AND per account (Firm ID + email); refresh = per IP.
+ */
 export const THROTTLE_KIND_KEY = 'authThrottleKind';
-export type ThrottleKind = 'login' | 'refresh';
+export type ThrottleKind = 'login' | 'signIn' | 'refresh';
 export const AuthThrottle = (kind: ThrottleKind): CustomDecorator =>
   SetMetadata(THROTTLE_KIND_KEY, kind);
 

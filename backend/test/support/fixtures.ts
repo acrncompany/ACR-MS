@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { ScryptPasswordHasher } from '../../src/modules/auth/data/scrypt-password-hasher.js';
 
@@ -9,10 +9,27 @@ import { ScryptPasswordHasher } from '../../src/modules/auth/data/scrypt-passwor
 
 export const TEST_PASSWORD = 'Correct-Horse-Battery-9!';
 
+/**
+ * Inserts a bare tenant row with the owner role. The region fields come from the first reference
+ * country (run the reference seed first).
+ */
+export async function insertTestTenant(
+  owner: pg.Pool,
+  tenant: { id: string; name: string; firmCode: string },
+): Promise<void> {
+  const { rowCount } = await owner.query(
+    `INSERT INTO tenants (id, name, "legalName", "firmCode", "countryCode", "currencyCode", "timeZone", "dateFormat", "fyStartMonth")
+     SELECT $1, $2, $2, $3, c."isoCode", c."currencyCode", c."defaultTimezone", 'dd/MM/yyyy', 1
+     FROM (SELECT * FROM countries ORDER BY "isoCode" LIMIT 1) c`,
+    [tenant.id, tenant.name, tenant.firmCode],
+  );
+  if (rowCount !== 1) throw new Error('Run the reference seed first: no countries exist');
+}
+
 export interface Fixture {
   tenantId: string;
-  host: string;
-  slug: string;
+  /** The Firm ID typed at sign-in (upper case; sign-in accepts any case). */
+  firmCode: string;
   branchId: string;
   otherBranchId: string;
   departmentId: string;
@@ -51,19 +68,15 @@ const PERMISSIONS = {
   plain: ['dashboard.view'],
 } as const;
 
-export async function createFixture(
-  owner: pg.Pool,
-  label: string,
-  baseDomain: string,
-): Promise<Fixture> {
-  const suffix = randomUUID().slice(0, 8);
-  const slug = `${label}-${suffix}`;
+/** A random Firm ID for a test tenant: T + 11 upper-case hex characters (12 in all). */
+export function testFirmCode(): string {
+  return `T${randomBytes(6).toString('hex').slice(0, 11).toUpperCase()}`;
+}
+
+export async function createFixture(owner: pg.Pool, label: string): Promise<Fixture> {
+  const firmCode = testFirmCode();
   const tenantId = randomUUID();
-  await owner.query(`INSERT INTO tenants (id, name, slug) VALUES ($1, $2, $3)`, [
-    tenantId,
-    `Test ${slug}`,
-    slug,
-  ]);
+  await insertTestTenant(owner, { id: tenantId, name: `Test ${label} ${firmCode}`, firmCode });
   await owner.query(
     `INSERT INTO tenant_settings ("tenantId", "idleTimeoutMinutes", "sessionMaxDays", "refreshTokenDays")
      VALUES ($1, NULL, 30, 7)`,
@@ -143,8 +156,7 @@ export async function createFixture(
   }
   return {
     tenantId,
-    host: `${slug}.${baseDomain}`,
-    slug,
+    firmCode,
     branchId,
     otherBranchId,
     departmentId,
@@ -155,11 +167,13 @@ export async function createFixture(
 
 export interface FixtureUser {
   id: string;
-  email: string;
-  employeeCode: string;
+  /** The sign-in name (lower case). */
+  username: string;
+  /** Contact only (null with `email: null`); never used to sign in. */
+  email: string | null;
 }
 
-/** Creates a user the way the API does: code from the tenant sequence, role and branch access. */
+/** Creates a user the way the API does: username, role and branch access. */
 export async function createFixtureUser(
   owner: pg.Pool,
   f: Fixture,
@@ -169,28 +183,27 @@ export async function createFixtureUser(
     name?: string;
     status?: 'ACTIVE' | 'DISABLED';
     password?: string;
+    username?: string;
+    email?: string | null;
   } = {},
 ): Promise<FixtureUser> {
   const hash = await new ScryptPasswordHasher().hash(options.password ?? TEST_PASSWORD);
   const id = randomUUID();
-  const email = `${position}-${randomUUID().slice(0, 8)}@fixture.test`;
+  const username = options.username ?? `${position}.${randomUUID().slice(0, 8)}`;
+  const email = options.email === undefined ? `${username}@fixture.test` : options.email;
   const client = await owner.connect();
   try {
     await client.query('BEGIN');
     await client.query(`SELECT set_config('app.tenant_id', $1, true)`, [f.tenantId]);
-    const code = (
-      await client.query<{ value: number }>(`SELECT next_code_value('employee') AS value`)
-    ).rows[0]!.value;
-    const employeeCode = `EMP-${String(code).padStart(4, '0')}`;
     await client.query(
-      `INSERT INTO users (id, "tenantId", email, name, "employeeCode", "passwordHash", status, "positionId", "managerId", "homeBranchId")
+      `INSERT INTO users (id, "tenantId", email, name, username, "passwordHash", status, "positionId", "managerId", "homeBranchId")
        VALUES ($1, $2, $3, $4, $5, $6, $7::"UserStatus", $8, $9, $10)`,
       [
         id,
         f.tenantId,
         email,
         options.name ?? `Test ${position}`,
-        employeeCode,
+        username,
         hash,
         options.status ?? 'ACTIVE',
         f.positions[position],
@@ -209,7 +222,7 @@ export async function createFixtureUser(
       );
     }
     await client.query('COMMIT');
-    return { id, email, employeeCode };
+    return { id, username, email };
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;
@@ -251,11 +264,6 @@ export async function deleteFixtures(owner: pg.Pool, tenantIds: string[]): Promi
     for (const table of [
       'work_sheet_works',
       'work_sheets',
-      'person_documents',
-      'articles',
-      'employees',
-      'designations',
-      'departments',
       'client_credentials',
       'client_laws',
       'client_directors',
@@ -270,6 +278,12 @@ export async function deleteFixtures(owner: pg.Pool, tenantIds: string[]): Promi
       'user_roles',
       'role_permissions',
       'users',
+      // After users: a login may point at its employee record.
+      'person_documents',
+      'articles',
+      'employees',
+      'designations',
+      'departments',
       'org_positions',
       'org_departments',
       'roles',
@@ -282,6 +296,43 @@ export async function deleteFixtures(owner: pg.Pool, tenantIds: string[]): Promi
       await client.query(`DELETE FROM ${table} WHERE "tenantId" = ANY($1)`, [tenantIds]);
     }
     await client.query(`DELETE FROM tenants WHERE id = ANY($1)`, [tenantIds]);
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * Removes test tenants created through provisioning (every tenant table) and test platform users,
+ * with their append-only audit rows. Owner role only: `session_replication_role = replica` skips
+ * the FK and append-only triggers for this one transaction.
+ */
+export async function deleteTenantsCompletely(
+  owner: pg.Pool,
+  tenantIds: string[],
+  platformUserIds: string[] = [],
+): Promise<void> {
+  const client = await owner.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(`SET LOCAL session_replication_role = replica`);
+    const { rows } = await client.query<{ table_name: string }>(
+      `SELECT table_name FROM information_schema.columns
+       WHERE table_schema = 'public' AND column_name = 'tenantId' AND table_name <> 'platform_audit_logs'`,
+    );
+    for (const { table_name } of rows) {
+      await client.query(`DELETE FROM "${table_name}" WHERE "tenantId" = ANY($1)`, [tenantIds]);
+    }
+    await client.query(
+      `DELETE FROM platform_audit_logs WHERE "tenantId" = ANY($1) OR "actorId" = ANY($2)`,
+      [tenantIds, platformUserIds],
+    );
+    await client.query(`DELETE FROM tenants WHERE id = ANY($1)`, [tenantIds]);
+    await client.query(`DELETE FROM platform_sessions WHERE "userId" = ANY($1)`, [platformUserIds]);
+    await client.query(`DELETE FROM platform_users WHERE id = ANY($1)`, [platformUserIds]);
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
   } finally {
     client.release();
   }

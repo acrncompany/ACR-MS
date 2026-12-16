@@ -10,7 +10,6 @@ import type { TenantTransaction } from '../database/prisma.service.js';
  * delete of a row created by mistake.
  */
 export type CodeKind =
-  | 'employee'
   | 'client'
   | 'organisationType'
   | 'work'
@@ -21,7 +20,6 @@ export type CodeKind =
   | 'agent';
 
 export const CODE_KINDS = [
-  'employee',
   'client',
   'organisationType',
   'work',
@@ -34,7 +32,6 @@ export const CODE_KINDS = [
 
 /** The built-in defaults. A tenant may override prefix and digits (table `code_formats`). */
 export const CODE_FORMATS: Readonly<Record<CodeKind, { prefix: string; pad: number }>> = {
-  employee: { prefix: 'EMP-', pad: 4 },
   client: { prefix: 'CLI-', pad: 4 },
   organisationType: { prefix: 'ORG-', pad: 4 },
   work: { prefix: 'WRK-', pad: 4 },
@@ -42,8 +39,9 @@ export const CODE_FORMATS: Readonly<Record<CodeKind, { prefix: string; pad: numb
   hrDepartment: { prefix: 'DEP-', pad: 4 },
   hrDesignation: { prefix: 'DSG-', pad: 4 },
   // People > Employees and Articles share ONE series, e.g. ACR-0001. The prefix is the tenant's
-  // (its slug, upper case), never branch, department or type: a transfer between branches does
-  // not change a code. See `tenantCodePrefix`.
+  // own setting (tenants.employeeCodePrefix, chosen when the tenant is created), never branch,
+  // department or type: a transfer between branches does not change a code. A login (users) has
+  // no code of its own: it uses its linked employee's code. See `tenantCodePrefix`.
   hrPerson: { prefix: '', pad: 4 },
   // Work No. of the work sheets (issued by the backend once work sheets are stored there).
   worksheet: { prefix: 'WS-', pad: 4 },
@@ -63,13 +61,14 @@ export function formatCode(sequence: number, format: { prefix: string; pad: numb
 }
 
 /**
- * The tenant's code prefix ("ACR-" for tenant slug "acr"): the slug without punctuation, upper
- * case, at most 10 characters. Row-level security limits the lookup to the current tenant.
+ * The tenant's People code prefix, e.g. "ACR-" (tenants.employeeCodePrefix + "-"). Its own
+ * setting, NOT derived from the firm code. Row-level security limits the lookup to the current
+ * tenant.
  */
 export async function tenantCodePrefix(tx: TenantTransaction): Promise<string> {
   const rows = await tx.$queryRaw<
     { prefix: string }[]
-  >`SELECT left(upper(regexp_replace(slug, '[^a-zA-Z0-9]', '', 'g')), 10) AS prefix FROM tenants WHERE id = app_current_tenant()`;
+  >`SELECT "employeeCodePrefix" AS prefix FROM tenants WHERE id = app_current_tenant()`;
   const prefix = rows[0]?.prefix;
   if (!prefix) throw new Error('Could not resolve the tenant code prefix');
   return `${prefix}-`;

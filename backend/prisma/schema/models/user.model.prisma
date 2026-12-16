@@ -1,17 +1,23 @@
 model User {
   id                 String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
   tenantId           String     @db.Uuid
-  /// Always lowercase (CHECK constraint). Unique per tenant among non-deleted users.
-  email              String
+  /// Sign-in name, unique per tenant among non-deleted users. Stored trimmed and lower case
+  /// (CHECK), so matching is case-insensitive. Default = the linked employee's code (acr-0002).
+  username           String
+  /// The People record (employee) this login belongs to; optional (an employee needs no login, a
+  /// login needs no employee). At most one live login per employee.
+  employeeId         String?    @db.Uuid
+  /// Optional contact address, never used to sign in. Lowercase (CHECK). Unique per tenant among
+  /// non-deleted users when set.
+  email              String?
   name               String
-  /// EMP-0001... Issued once from code_sequences, never changed, never reused. Unique per tenant
-  /// WITHOUT a partial index, so it stays reserved after a soft delete.
-  employeeCode       String
   phone              String?
   address            String?
   dateOfBirth        DateTime?  @db.Date
   dateOfJoining      DateTime?  @db.Date
-  passwordHash       String
+  /// null until the user sets one (a tenant owner accepting the invite). Login treats null as
+  /// "Invalid credentials".
+  passwordHash       String?
   /// True after an admin sets or generates a temporary password; every endpoint except
   /// change-password, me and logout is blocked until the user chooses their own.
   mustChangePassword Boolean    @default(false)
@@ -27,24 +33,27 @@ model User {
   updatedAt          DateTime   @default(now()) @updatedAt @db.Timestamptz(3)
   deletedAt          DateTime?  @db.Timestamptz(3)
 
-  tenant       Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  position     OrgPosition?       @relation(fields: [tenantId, positionId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
-  manager      User?              @relation("UserManager", fields: [tenantId, managerId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
-  reports      User[]             @relation("UserManager")
-  homeBranch   Branch?            @relation(fields: [tenantId, homeBranchId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
-  branchAccess UserBranchAccess[]
-  roles        UserRole[]
-  sessions     Session[]
-  auditLogs    AuditLog[]
+  tenant               Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  employee             Employee?          @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  position             OrgPosition?       @relation(fields: [tenantId, positionId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  manager              User?              @relation("UserManager", fields: [tenantId, managerId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  reports              User[]             @relation("UserManager")
+  homeBranch           Branch?            @relation(fields: [tenantId, homeBranchId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  branchAccess         UserBranchAccess[]
+  roles                UserRole[]
+  sessions             Session[]
+  auditLogs            AuditLog[]
   workSheetsCreated    WorkSheet[]        @relation("WorkSheetCreator")
   workSheetsAssignedBy WorkSheet[]        @relation("WorkSheetAssignedBy")
   workSheetsAsOps      WorkSheet[]        @relation("WorkSheetOps")
   workSheetsAsTl       WorkSheet[]        @relation("WorkSheetTl")
   workSheetsAsTm       WorkSheet[]        @relation("WorkSheetTm")
   workSheetHistory     WorkSheetHistory[]
+  invites              TenantInvite[]
 
   @@unique([tenantId, id])
-  @@unique([tenantId, employeeCode])
+  @@unique([tenantId, username], where: raw("\"deletedAt\" IS NULL"))
+  @@unique([tenantId, employeeId], where: raw("\"deletedAt\" IS NULL"))
   @@unique([tenantId, email], where: raw("\"deletedAt\" IS NULL"))
   @@index([tenantId])
   @@index([tenantId, positionId])

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PrismaService } from '../../../core/database/prisma.service.js';
+import { PrismaService, type TenantTransaction } from '../../../core/database/prisma.service.js';
 import { NewSession, SessionEntity, SessionRepository } from '../domain/session.repository.js';
 
 const SESSION_SELECT = {
@@ -59,7 +59,11 @@ export class PrismaSessionRepository extends SessionRepository {
         expiresAt: { gt: now },
         absoluteExpiresAt: { gt: now },
         user: { status: 'ACTIVE', deletedAt: null },
-        tenant: { status: 'ACTIVE', deletedAt: null },
+        // Same rule as the tenant lookup at login: ACTIVE, or TRIAL until the trial ends.
+        tenant: {
+          deletedAt: null,
+          OR: [{ status: 'ACTIVE' }, { status: 'TRIAL', trialEndsAt: { gt: now } }],
+        },
       },
       select: { id: true, user: { select: { mustChangePassword: true } } },
     });
@@ -130,6 +134,19 @@ export class PrismaSessionRepository extends SessionRepository {
 
   async revokeAllForUser(userId: string, reason: string, now: Date): Promise<number> {
     const result = await this.prisma.client.session.updateMany({
+      where: { userId, revokedAt: null },
+      data: { revokedAt: now, revokedReason: reason },
+    });
+    return result.count;
+  }
+
+  async revokeAllForUserIn(
+    tx: TenantTransaction,
+    userId: string,
+    reason: string,
+    now: Date,
+  ): Promise<number> {
+    const result = await tx.session.updateMany({
       where: { userId, revokedAt: null },
       data: { revokedAt: now, revokedReason: reason },
     });

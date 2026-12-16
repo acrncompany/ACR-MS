@@ -1,0 +1,29 @@
+/// Refresh-token session of a platform user. Same design as `sessions`: only the token HASH is
+/// stored; rotation sets revokedAt + replacedById; reuse of a replaced token revokes the chain.
+/// GLOBAL: no tenantId, no RLS. No deletedAt: a session ends with revokedAt.
+model PlatformSession {
+  id                String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId            String    @db.Uuid
+  refreshTokenHash  String    @unique
+  userAgent         String?
+  ip                String?   @db.Inet
+  createdAt         DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+  lastUsedAt        DateTime  @default(now()) @db.Timestamptz(3)
+  /// Sliding expiry (refresh token lifetime).
+  expiresAt         DateTime  @db.Timestamptz(3)
+  /// Hard cap; never extended.
+  absoluteExpiresAt DateTime  @db.Timestamptz(3)
+  revokedAt         DateTime? @db.Timestamptz(3)
+  revokedReason     String?
+  replacedById      String?   @db.Uuid
+
+  user       PlatformUser      @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  replacedBy PlatformSession?  @relation("PlatformSessionRotation", fields: [replacedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  replaces   PlatformSession[] @relation("PlatformSessionRotation")
+
+  @@index([userId])
+  @@index([replacedById])
+  @@index([expiresAt])
+  @@map("platform_sessions")
+}

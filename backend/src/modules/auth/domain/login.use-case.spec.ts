@@ -1,9 +1,11 @@
+import type { TenantContext } from '../../../core/tenant/tenant-context.js';
+import type { FindSignInTenantUseCase } from '../../tenant/domain/resolve-tenant.use-cases.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppConfig } from '../../../core/config/app-config.js';
 import { UnauthorizedError } from '../../../core/errors/app-error.js';
 import type { RecordAuditUseCase } from '../../audit/domain/record-audit.use-case.js';
 import type { GetSessionPolicyUseCase } from '../../tenant/domain/get-tenant.use-cases.js';
-import type { FindUserByEmailUseCase } from '../../user/domain/find-user-by-email.use-case.js';
+import type { FindUserByUsernameUseCase } from '../../user/domain/find-user-by-username.use-case.js';
 import type {
   RecordLoginFailureUseCase,
   RecordLoginSuccessUseCase,
@@ -21,9 +23,10 @@ const client = { ip: '127.0.0.1', userAgent: 'test' };
 const user: UserEntity = {
   id: 'u1',
   tenantId: 't1',
-  email: 'a@b.com',
+  username: 'alice',
+  email: null,
   name: 'Alice',
-  employeeCode: 'EMP-0001',
+  employeeCode: null,
   passwordHash: 'stored-hash',
   mustChangePassword: false,
   status: 'ACTIVE',
@@ -59,8 +62,14 @@ function setup(found: UserEntity | null) {
     get: (key: string) => ({ LOGIN_MAX_FAILURES: 5, LOGIN_LOCK_MINUTES: 15 })[key],
     jwtExpiresInSeconds: 900,
   };
+  const findTenant = {
+    execute: vi.fn().mockResolvedValue({ id: 't1', name: 'T', firmCode: 'FIRM', canSignIn: true }),
+  };
+  const tenantContext = { run: <T>(_id: string, fn: () => T): T => fn() };
   const useCase = new LoginUseCase(
-    findUser as unknown as FindUserByEmailUseCase,
+    findTenant as unknown as FindSignInTenantUseCase,
+    tenantContext as unknown as TenantContext,
+    findUser as unknown as FindUserByUsernameUseCase,
     recordFailure as unknown as RecordLoginFailureUseCase,
     recordSuccess as unknown as RecordLoginSuccessUseCase,
     policy as unknown as GetSessionPolicyUseCase,
@@ -80,8 +89,8 @@ const failure = async (promise: Promise<unknown>) =>
     (e: unknown) => e,
   );
 
-const login = (useCase: LoginUseCase, email: string, password: string) =>
-  useCase.execute({ email, password, client });
+const login = (useCase: LoginUseCase, username: string, password: string) =>
+  useCase.execute({ firmCode: 'firm', username, password, client });
 
 describe('LoginUseCase', () => {
   beforeEach(() => {
@@ -108,7 +117,7 @@ describe('LoginUseCase', () => {
 
   it('caps the refresh window at the absolute session limit', async () => {
     const { useCase, sessions } = setup(user);
-    await login(useCase, 'a@b.com', 'right');
+    await login(useCase, 'alice', 'right');
     const created = sessions.create.mock.calls[0][0] as {
       expiresAt: Date;
       absoluteExpiresAt: Date;
@@ -117,8 +126,8 @@ describe('LoginUseCase', () => {
     expect(created.absoluteExpiresAt.getTime() - NOW.getTime()).toBe(30 * 86_400_000);
   });
 
-  it('returns the identical error for a wrong password and an unknown email', async () => {
-    const wrong = await failure(login(setup(user).useCase, 'a@b.com', 'wrong'));
+  it('returns the identical error for a wrong password and an unknown username', async () => {
+    const wrong = await failure(login(setup(user).useCase, 'alice', 'wrong'));
     const unknown = await failure(login(setup(null).useCase, 'nobody@b.com', 'right'));
 
     expect(wrong).toBeInstanceOf(UnauthorizedError);
@@ -127,7 +136,7 @@ describe('LoginUseCase', () => {
     expect((unknown as Error).message).toBe((wrong as Error).message);
   });
 
-  it('still runs a password verification when the email is unknown', async () => {
+  it('still runs a password verification when the username is unknown', async () => {
     const { useCase, hasher } = setup(null);
     await failure(login(useCase, 'nobody@b.com', 'right'));
     expect(hasher.verify).toHaveBeenCalledTimes(1);
@@ -135,7 +144,7 @@ describe('LoginUseCase', () => {
 
   it('counts a wrong password and audits the failure', async () => {
     const { useCase, recordFailure, audit } = setup(user);
-    await failure(login(useCase, 'a@b.com', 'wrong'));
+    await failure(login(useCase, 'alice', 'wrong'));
     expect(recordFailure.execute).toHaveBeenCalledWith(
       'u1',
       NOW,
@@ -154,7 +163,7 @@ describe('LoginUseCase', () => {
       lockedNow: true,
       lockedUntil: new Date(NOW.getTime() + 900_000),
     });
-    await failure(login(useCase, 'a@b.com', 'wrong'));
+    await failure(login(useCase, 'alice', 'wrong'));
     expect(audit.execute).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'auth.login.lockout' }),
     );
@@ -163,7 +172,7 @@ describe('LoginUseCase', () => {
   it('rejects a locked account even with the right password, without counting it', async () => {
     const locked = { ...user, lockedUntil: new Date(NOW.getTime() + 60_000) };
     const { useCase, sessions, recordFailure } = setup(locked);
-    const error = await failure(login(useCase, 'a@b.com', 'right'));
+    const error = await failure(login(useCase, 'alice', 'right'));
     expect(error).toBeInstanceOf(UnauthorizedError);
     expect((error as Error).message).toBe('Invalid credentials');
     expect(sessions.create).not.toHaveBeenCalled();
@@ -173,12 +182,12 @@ describe('LoginUseCase', () => {
   it('accepts the right password once the lock has expired', async () => {
     const expired = { ...user, failedLoginCount: 5, lockedUntil: new Date(NOW.getTime() - 1) };
     const { useCase } = setup(expired);
-    await expect(login(useCase, 'a@b.com', 'right')).resolves.toMatchObject({ accessToken: 'jwt' });
+    await expect(login(useCase, 'alice', 'right')).resolves.toMatchObject({ accessToken: 'jwt' });
   });
 
   it('rejects disabled users with the same generic error', async () => {
     const { useCase, sessions } = setup({ ...user, status: 'DISABLED' });
-    const error = await failure(login(useCase, 'a@b.com', 'right'));
+    const error = await failure(login(useCase, 'alice', 'right'));
     expect(error).toBeInstanceOf(UnauthorizedError);
     expect((error as Error).message).toBe('Invalid credentials');
     expect(sessions.create).not.toHaveBeenCalled();

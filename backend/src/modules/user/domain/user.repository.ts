@@ -1,8 +1,8 @@
 import { ActiveUser, LoginFailureResult, UserEntity, UserSummary } from './user.entity.js';
 
 export abstract class UserRepository {
-  /** Looks up a non-deleted user by email within the current tenant. */
-  abstract findByEmail(email: string): Promise<UserEntity | null>;
+  /** Looks up a non-deleted user by (lower-case) username within the current tenant. */
+  abstract findByUsername(username: string): Promise<UserEntity | null>;
   abstract findById(id: string): Promise<UserEntity | null>;
   /**
    * Counts one failed attempt atomically. An expired lock starts a fresh count. Reaching

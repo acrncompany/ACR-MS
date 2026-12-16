@@ -28,7 +28,6 @@ function env(name: string): string {
   return value;
 }
 
-const BASE_DOMAIN = process.env.TENANT_BASE_DOMAIN ?? 'localhost';
 const owner = new pg.Pool({ connectionString: env('MIGRATION_DATABASE_URL') });
 
 let app: INestApplication;
@@ -44,8 +43,7 @@ async function tokenFor(f: Fixture, user: FixtureUser): Promise<string> {
   if (cached) return cached;
   const res = await request(app.getHttpServer())
     .post('/api/v1/auth/login')
-    .set('Host', f.host)
-    .send({ email: user.email, password: TEST_PASSWORD });
+    .send({ firmCode: f.firmCode, username: user.username, password: TEST_PASSWORD });
   expect(res.status).toBe(200);
   const token = (res.body as { accessToken: string }).accessToken;
   tokens.set(user.id, token);
@@ -61,7 +59,6 @@ async function api(
 ): Promise<request.Response> {
   const req = request(app.getHttpServer())
     [method](`/api/v1${path}`)
-    .set('Host', f.host)
     .set('Authorization', `Bearer ${await tokenFor(f, user)}`);
   return body === undefined ? req : req.send(body as object);
 }
@@ -73,8 +70,8 @@ beforeAll(async () => {
   process.env.THROTTLE_LOGIN_LIMIT = '10000';
   process.env.THROTTLE_REFRESH_LIMIT = '10000';
   process.env.THROTTLE_DEFAULT_LIMIT = '10000';
-  A = await createFixture(owner, 'hr-a', BASE_DOMAIN);
-  B = await createFixture(owner, 'hr-b', BASE_DOMAIN);
+  A = await createFixture(owner, 'hr-a');
+  B = await createFixture(owner, 'hr-b');
   board = await createFixtureUser(owner, A, 'board');
   boardB = await createFixtureUser(owner, B, 'board');
   plain = await createFixtureUser(owner, A, 'plain', { managerId: board.id });
@@ -196,7 +193,8 @@ describe('HR directory', () => {
 
   it('rejects an employee with a bad date', async () => {
     expect(
-      (await api('post', '/hr/employees', board, { firstName: 'D', joinDate: '01/04/2026' })).status,
+      (await api('post', '/hr/employees', board, { firstName: 'D', joinDate: '01/04/2026' }))
+        .status,
     ).toBe(400);
     expect(
       (

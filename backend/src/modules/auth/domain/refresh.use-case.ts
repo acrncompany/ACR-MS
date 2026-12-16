@@ -1,9 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { AppConfig } from '../../../core/config/app-config.js';
 import { UnauthorizedError } from '../../../core/errors/app-error.js';
+import { TenantContext } from '../../../core/tenant/tenant-context.js';
 import { utcNow } from '../../../core/utils/clock.js';
 import { RecordAuditUseCase } from '../../audit/domain/record-audit.use-case.js';
 import { GetSessionPolicyUseCase } from '../../tenant/domain/get-tenant.use-cases.js';
+import { FindSessionTenantUseCase } from '../../tenant/domain/resolve-tenant.use-cases.js';
 import { FindUserByIdUseCase } from '../../user/domain/find-user-by-id.use-case.js';
 import { AUTH_REQUIRED, AuthResult, ClientContext } from './auth.types.js';
 import { RefreshTokens } from './refresh-tokens.js';
@@ -17,6 +19,9 @@ const DAY_MS = 86_400_000;
  * Exchanges a refresh token for a new access token AND a new refresh token (rotation). The old
  * session is marked replaced. Presenting a replaced token again means it leaked, so the whole
  * chain is revoked and the event audited.
+ *
+ * There is no access token here: the tenant is the one that owns the cookie's session row
+ * (looked up by its hash), and everything else runs under RLS in that tenant's context.
  */
 @Injectable()
 export class RefreshUseCase {
@@ -28,14 +33,27 @@ export class RefreshUseCase {
     private readonly getPolicy: GetSessionPolicyUseCase,
     private readonly audit: RecordAuditUseCase,
     private readonly config: AppConfig,
+    private readonly sessionTenant: FindSessionTenantUseCase,
+    private readonly tenantContext: TenantContext,
   ) {}
 
   async execute(rawToken: string | undefined, client: ClientContext): Promise<AuthResult> {
     if (!rawToken) throw new UnauthorizedError(AUTH_REQUIRED);
+    const hash = this.refreshTokens.hash(rawToken);
+    const owner = await this.sessionTenant.execute(hash);
+    if (!owner) throw new UnauthorizedError(AUTH_REQUIRED);
+    return this.tenantContext.run(owner.tenantId, () =>
+      this.rotateIn(hash, owner.canSignIn, client),
+    );
+  }
 
+  private async rotateIn(
+    hash: string,
+    tenantCanSignIn: boolean,
+    client: ClientContext,
+  ): Promise<AuthResult> {
     const now = utcNow();
-    // Scoped to the tenant resolved from the host, so another tenant's token finds nothing.
-    const session = await this.sessions.findByTokenHash(this.refreshTokens.hash(rawToken));
+    const session = await this.sessions.findByTokenHash(hash);
     if (!session) throw new UnauthorizedError(AUTH_REQUIRED);
 
     if (session.revokedAt) {
@@ -46,6 +64,12 @@ export class RefreshUseCase {
 
     if (session.expiresAt <= now || session.absoluteExpiresAt <= now) {
       await this.sessions.revoke(session.id, 'expired', now);
+      throw new UnauthorizedError(AUTH_REQUIRED);
+    }
+
+    // Suspended, cancelled or trial over: the session ends.
+    if (!tenantCanSignIn) {
+      await this.sessions.revoke(session.id, 'tenant_blocked', now);
       throw new UnauthorizedError(AUTH_REQUIRED);
     }
 

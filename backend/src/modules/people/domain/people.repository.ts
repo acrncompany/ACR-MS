@@ -17,7 +17,17 @@ import {
   PersonKind,
 } from './people.records.js';
 
+/** What a login (users.employeeId) needs to know about an employee. */
+export interface EmployeeForLogin {
+  id: string;
+  code: string;
+  name: string;
+  active: boolean;
+}
+
 export abstract class PeopleRepository {
+  /** A non-deleted employee (current tenant), for linking a login to it. */
+  abstract findEmployeeForLogin(id: string): Promise<EmployeeForLogin | null>;
   abstract listDepartments(query: PeopleQuery): Promise<PeoplePage<HrDepartmentRecord>>;
   abstract listDesignations(query: PeopleQuery): Promise<PeoplePage<HrDesignationRecord>>;
   abstract listPeople(kind: PersonKind, query: PeopleQuery): Promise<PeoplePage<HrPersonRecord>>;

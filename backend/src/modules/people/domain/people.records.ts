@@ -118,6 +118,8 @@ export interface HrOption {
   name: string;
   /** Designations only: the department they belong to. */
   departmentId?: string;
+  /** Employees only: the permanent People code (ACR-0001), e.g. the default login username. */
+  code?: string;
 }
 
 export interface PeopleQuery {
