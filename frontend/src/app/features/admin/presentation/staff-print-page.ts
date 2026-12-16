@@ -38,10 +38,14 @@ import { StaffView, buildStaffView } from './staff-view';
 
         <table class="box">
           <tr>
-            <th>Employee code</th>
-            <td>{{ s.employeeCode }}</td>
+            <th>Username</th>
+            <td>{{ s.username }}</td>
             <th>Status</th>
             <td>{{ s.status }}</td>
+          </tr>
+          <tr>
+            <th>Employee code</th>
+            <td colspan="3">{{ s.employeeCode }}</td>
           </tr>
           <tr>
             <th>Name</th>

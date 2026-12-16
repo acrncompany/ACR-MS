@@ -25,20 +25,41 @@
       <p class="login__sub">Sign in to your {{ branding.productName }} account to continue.</p>
 
       <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
-        <div class="field" [class.field--invalid]="invalid('email')">
-          <label for="login-email">Email address</label>
+        <div class="field" [class.field--invalid]="invalid('firmCode')">
+          <label for="login-firm">Firm ID</label>
           <div class="field__control">
-            <mat-icon>mail</mat-icon>
+            <mat-icon>business</mat-icon>
             <input
-              id="login-email"
-              type="email"
-              formControlName="email"
-              autocomplete="username"
-              placeholder="you@company.com"
+              id="login-firm"
+              type="text"
+              formControlName="firmCode"
+              autocomplete="organization"
+              autocapitalize="characters"
+              spellcheck="false"
+              placeholder="Your company's Firm ID"
             />
           </div>
-          @if (invalid('email')) {
-            <small class="field__error">Enter a valid email address</small>
+          @if (invalid('firmCode')) {
+            <small class="field__error">Enter your Firm ID</small>
+          }
+        </div>
+
+        <div class="field" [class.field--invalid]="invalid('username')">
+          <label for="login-username">Username</label>
+          <div class="field__control">
+            <mat-icon>person</mat-icon>
+            <input
+              id="login-username"
+              type="text"
+              formControlName="username"
+              autocomplete="username"
+              autocapitalize="none"
+              spellcheck="false"
+              placeholder="Your username"
+            />
+          </div>
+          @if (invalid('username')) {
+            <small class="field__error">Enter your username</small>
           }
         </div>
 
@@ -75,28 +96,6 @@
           {{ loading() ? 'Signing in…' : 'Sign in' }}
         </button>
       </form>
-
-      @if (demoAccounts.length) {
-        <div class="quick">
-          <div class="quick__title">
-            <span>Quick login</span>
-            <small>Development only: fills the form; type the password, then press Sign in</small>
-          </div>
-          <div class="quick__grid">
-            @for (account of demoAccounts; track account.email) {
-              <button
-                type="button"
-                class="quick__btn"
-                [class.quick__btn--active]="form.controls.email.value === account.email"
-                (click)="fillDemo(account)"
-              >
-                <mat-icon>{{ account.icon }}</mat-icon>
-                <span>{{ account.label }}</span>
-              </button>
-            }
-          </div>
-        </div>
-      }
     </div>
   </section>
 </main>

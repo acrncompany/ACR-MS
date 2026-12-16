@@ -12,7 +12,7 @@ const OK = new Set([
   'accepted',
   'closed',
 ]);
-const INFO = new Set(['in progress', 'open', 'sent', 'negotiation', 'qualified', 'submitted']);
+const INFO = new Set(['in progress', 'trial', 'open', 'sent', 'negotiation', 'qualified', 'submitted']);
 const WARN = new Set(['pending', 'partially paid', 'on leave', 'new', 'draft', 'pending review']);
 const BAD = new Set([
   'overdue',
@@ -22,6 +22,7 @@ const BAD = new Set([
   'lost',
   'cancelled',
   'escalated',
+  'suspended',
 ]);
 
 /** Maps a status label to a colour tone; anything unknown is neutral. */

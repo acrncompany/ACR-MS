@@ -1,27 +1,5 @@
-/** Every feature that has a repository. A feature listed in `realFeatures` talks to the backend. */
-export const FEATURES = [
-  'auth',
-  'clients',
-  'users',
-  'organization',
-  'organisationTypes',
-  'works',
-  'agents',
-  'codeFormats',
-  'people',
-  'worksheets',
-  'dashboard',
-  'hr',
-] as const;
-export type FeatureKey = (typeof FEATURES)[number];
-
+/** Runtime configuration (public/assets/config.json): branding, API base URL and locale. */
 export interface AppConfig {
-  /**
-   * Features that use the REAL backend API. Every other feature uses its mock repository and
-   * sends no request. As features get a backend they move into this list; in production it must
-   * list every feature that has one.
-   */
-  realFeatures: FeatureKey[];
   branding: {
     productName: string;
     tagline: string;

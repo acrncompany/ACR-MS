@@ -3,7 +3,7 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable, catchError, from, map, of, switchMap } from 'rxjs';
 import { AppConfigService } from '../../../core/config/app-config.service';
 import { Session, SessionUser } from '../../../core/auth/session.service';
-import { LoginCredentials } from '../domain/auth.models';
+import { InviteSummary, LoginCredentials } from '../domain/auth.models';
 import { AuthRepository } from '../domain/auth.repository';
 
 /** Custom header the backend requires on cookie-authenticated endpoints (CSRF defence). */
@@ -19,8 +19,9 @@ interface MeResponse {
   user: {
     id: string;
     name: string;
-    email: string;
-    employeeCode: string;
+    username: string;
+    email: string | null;
+    employeeCode: string | null;
     mustChangePassword: boolean;
   };
   position: { id: string; code: string; name: string } | null;
@@ -104,6 +105,21 @@ export class ApiAuthRepository extends AuthRepository {
       .pipe(map(() => undefined));
   }
 
+  inspectInvite(token: string): Observable<InviteSummary> {
+    // The token goes in the body, never in a URL (it would end up in logs and history).
+    return this.http.post<InviteSummary>(
+      this.url('invite/inspect'),
+      { token },
+      { headers: this.csrf },
+    );
+  }
+
+  acceptInvite(token: string, password: string): Observable<void> {
+    return this.http
+      .post<void>(this.url('invite/accept'), { token, password }, { headers: this.csrf })
+      .pipe(map(() => undefined));
+  }
+
   /** Loads the profile with an explicit token (the session does not hold it yet). */
   private loadSession(accessToken: string): Observable<Session> {
     return this.http
@@ -118,6 +134,7 @@ function toSessionUser(me: MeResponse): SessionUser {
   return {
     id: me.user.id,
     name: me.user.name,
+    username: me.user.username,
     email: me.user.email,
     employeeCode: me.user.employeeCode,
     mustChangePassword: me.user.mustChangePassword,

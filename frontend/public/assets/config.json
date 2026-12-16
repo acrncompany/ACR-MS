@@ -1,16 +1,4 @@
 {
-  "realFeatures": [
-    "auth",
-    "clients",
-    "users",
-    "organization",
-    "organisationTypes",
-    "works",
-    "agents",
-    "worksheets",
-    "codeFormats",
-    "people"
-  ],
   "branding": {
     "productName": "ACR-MS",
     "tagline": "Practice management for Chartered Accountants",

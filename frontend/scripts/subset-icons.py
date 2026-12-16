@@ -3,8 +3,9 @@
 The generated font is committed, so normal builds do not need Python. Re-run only after adding a
 new icon:  npm run icons   (requires: pip install fonttools brotli)
 
-Icon names are collected from src/**/*.{ts,html} (<mat-icon>name</mat-icon>, `icon: 'name'`,
-[icon]/ternaries) plus scripts/icons-extra.txt for names built dynamically.
+Icon names are collected from src/**/*.{ts,html} and platform/src/**/*.{ts,html} (the tenant and
+platform apps share the font): <mat-icon>name</mat-icon>, `icon: 'name'`, [icon]/ternaries,
+plus scripts/icons-extra.txt for names built dynamically.
 """
 
 import re
@@ -27,7 +28,8 @@ IGNORED = {"dark", "light"}
 
 def collect_names() -> set[str]:
     names: set[str] = set()
-    for path in (ROOT / "src").rglob("*"):
+    paths = [*(ROOT / "src").rglob("*"), *(ROOT / "platform" / "src").rglob("*")]
+    for path in paths:
         if path.suffix not in {".ts", ".html"}:
             continue
         text = path.read_text(encoding="utf-8")

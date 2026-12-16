@@ -11,14 +11,15 @@ import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
-import { AppConfigService } from '../config/app-config.service';
-import { homeRoute } from '../auth/auth.guard';
-import { AuthService } from '../auth/auth.service';
-import { SessionService } from '../auth/session.service';
-import { ThemeService } from '../theme/theme.service';
-import { BodyLoader } from '../../shared/components/body-loader/body-loader';
-import { NAV_ITEMS, NavItem, canSeeNavItem } from './nav-items';
+import { AppConfigService } from '../../../core/config/app-config.service';
+import { ThemeService } from '../../../core/theme/theme.service';
+import { BodyLoader } from '../body-loader/body-loader';
+import { ShellContext, ShellNavItem } from './shell-context';
 
+/**
+ * The ONE application frame (sidebar, top bar, user menu, welcome banner, footer) of every app:
+ * the tenant app and the platform app provide a `ShellContext`; the look lives only here.
+ */
 @Component({
   selector: 'app-shell',
   imports: [
@@ -34,30 +35,18 @@ import { NAV_ITEMS, NavItem, canSeeNavItem } from './nav-items';
     MatToolbarModule,
     MatTooltipModule,
   ],
-  templateUrl: './shell.html',
-  styleUrl: './shell.scss',
+  templateUrl: './app-shell.html',
+  styleUrl: './app-shell.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class Shell {
+export class AppShell {
   private readonly router = inject(Router);
-  private readonly auth = inject(AuthService);
-  private readonly session = inject(SessionService);
+  private readonly context = inject(ShellContext);
   protected readonly theme = inject(ThemeService);
   protected readonly branding = inject(AppConfigService).config.branding;
-  protected readonly user = this.session.user;
-
-  /** Features that still use sample data, shown as a chip so nobody mistakes them for real data. */
-  protected readonly mockFeatures = inject(AppConfigService).mockFeatures;
-  protected readonly navGroups = computed(() => {
-    this.user(); // re-evaluate when the signed-in user changes
-    const allowed = NAV_ITEMS.filter((item) => canSeeNavItem(item, (p) => this.session.can(p)));
-    // Sections keep the order in which NAV_ITEMS first mentions them.
-    const sections = [...new Set(allowed.map((item) => item.section))];
-    return sections.map((section) => ({
-      section,
-      items: allowed.filter((item) => item.section === section),
-    }));
-  });
+  protected readonly user = this.context.user;
+  protected readonly navGroups = this.context.navGroups;
+  protected readonly menuActions = this.context.menuActions;
   protected readonly collapsed = signal(false);
 
   private readonly url = toSignal(
@@ -68,17 +57,14 @@ export class Shell {
     { initialValue: this.router.url.split('?')[0] },
   );
   /** A sidebar item is active on its own page and on every page below its path. */
-  protected isActive(item: NavItem): boolean {
+  protected isActive(item: ShellNavItem): boolean {
     const url = this.url();
     const base = item.activePrefix ?? item.route;
     return url === base || url.startsWith(base + '/');
   }
 
-  /** The welcome banner shows on each role's landing page. */
-  protected readonly showWelcome = computed(() => {
-    this.user();
-    return this.url() === homeRoute(this.session);
-  });
+  /** The welcome banner shows on the landing page. */
+  protected readonly showWelcome = computed(() => this.url() === this.context.homeUrl());
   protected readonly greeting = computed(() => {
     const hour = new Date().getHours();
     return hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
@@ -106,13 +92,5 @@ export class Shell {
     } else {
       this.collapsed.update((v) => !v);
     }
-  }
-
-  protected signOut(): void {
-    this.auth.logout().subscribe({ error: () => undefined });
-  }
-
-  protected signOutEverywhere(): void {
-    this.auth.logoutAll().subscribe({ error: () => undefined });
   }
 }

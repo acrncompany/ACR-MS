@@ -11,7 +11,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ColDef } from 'ag-grid-community';
-import { Observable } from 'rxjs';
+import { Observable, forkJoin, switchMap } from 'rxjs';
 import { SessionService } from '../../../core/auth/session.service';
 import { AppConfigService } from '../../../core/config/app-config.service';
 import { toApiError } from '../../../core/http/api-error';
@@ -33,6 +33,7 @@ import { buildStaffView } from './staff-view';
 
 interface UserRow {
   user: StaffMember;
+  username: string;
   employeeCode: string;
   name: string;
   designation: string;
@@ -44,7 +45,7 @@ interface UserRow {
 }
 
 /**
- * Users. The list, the search (name, code, email) and the paging all happen on the server, which
+ * Users. The list, the search (name, username, employee code, email) and the paging all happen on the server, which
  * also decides who may see whom and what each row's actions are.
  */
 @Component({
@@ -52,7 +53,7 @@ interface UserRow {
   imports: [DataPage, FilterSelect, MatButtonModule, MatIconModule],
   template: `
     <app-data-page
-      searchPlaceholder="Name, code, email"
+      searchPlaceholder="Name, username, email"
       [summary]="summary()"
       [columns]="columns()"
       [rows]="rows()"
@@ -122,10 +123,11 @@ export class UsersPage {
   protected readonly rows = computed<UserRow[]>(() =>
     this.items().map((user) => ({
       user,
-      employeeCode: user.employeeCode,
+      username: user.username,
+      employeeCode: user.employeeCode ?? '',
       name: user.name,
       designation: user.designationCode ?? '',
-      email: user.email,
+      email: user.email ?? '',
       position: user.positionName ?? '—',
       department: user.departmentName ?? '—',
       manager: user.managerName ?? '—',
@@ -138,7 +140,14 @@ export class UsersPage {
   ]);
 
   protected readonly columns = computed<ColDef<UserRow>[]>(() => [
-    { ...textColumn<UserRow>('employeeCode', 'Code'), minWidth: 110, flex: 0.8, sortable: false },
+    { ...textColumn<UserRow>('username', 'Username'), minWidth: 130, flex: 1, sortable: false },
+    {
+      ...textColumn<UserRow>('employeeCode', 'Employee'),
+      minWidth: 110,
+      flex: 0.8,
+      sortable: false,
+      valueFormatter: (p) => p.value || '—',
+    },
     { ...textColumn<UserRow>('name', 'Name', 2), minWidth: 150, sortable: false },
     {
       ...textColumn<UserRow>('designation', 'Desig.'),
@@ -147,7 +156,12 @@ export class UsersPage {
       sortable: false,
       valueFormatter: (p) => p.value || '—',
     },
-    { ...textColumn<UserRow>('email', 'Email', 2), minWidth: 190, sortable: false },
+    {
+      ...textColumn<UserRow>('email', 'Email', 2),
+      minWidth: 190,
+      sortable: false,
+      valueFormatter: (p) => p.value || '—',
+    },
     { ...textColumn<UserRow>('position', 'Position', 2), minWidth: 190, sortable: false },
     { ...textColumn<UserRow>('department', 'Department'), sortable: false },
     { ...textColumn<UserRow>('manager', 'Reports to'), sortable: false },
@@ -220,10 +234,16 @@ export class UsersPage {
           this.snackBar.open('You cannot create users in any position.', 'OK', { duration: 5000 });
           return;
         }
-        this.staff.assignable().subscribe({
-          next: (managers) =>
+        forkJoin([this.staff.assignable(), this.staff.linkableEmployees()]).subscribe({
+          next: ([managers, employees]) =>
             this.open(
-              { title: 'Add user', positions: creatable, managers, canMove: this.canMove() },
+              {
+                title: 'Add user',
+                positions: creatable,
+                managers,
+                employees,
+                canMove: this.canMove(),
+              },
               (r) => this.create(r),
             ),
           error: (e: unknown) => this.fail(e),
@@ -242,6 +262,7 @@ export class UsersPage {
             title: 'Edit user',
             positions: this.positions,
             managers: withCurrent,
+            employees: [],
             user,
             canMove: this.canMove(),
           },
@@ -260,7 +281,8 @@ export class UsersPage {
       {
         id: user.managerId,
         name: `${user.managerName ?? 'Former manager'} (inactive)`,
-        employeeCode: user.managerCode ?? '',
+        username: user.managerUsername ?? '',
+        employeeCode: null,
         positionId: null,
         positionName: null,
       },
@@ -293,15 +315,14 @@ export class UsersPage {
       })
       .subscribe({
         next: ({ user, temporaryPassword }) => {
-          this.snackBar.open(`${user.employeeCode} created`, 'OK', { duration: 3000 });
+          this.snackBar.open(`${user.username} created`, 'OK', { duration: 3000 });
           this.load();
           if (temporaryPassword) {
             this.dialog.open(TemporaryPasswordDialog, {
               disableClose: true,
               data: {
                 name: user.name,
-                employeeCode: user.employeeCode,
-                email: user.email,
+                username: user.username,
                 password: temporaryPassword,
               },
             });
@@ -313,8 +334,11 @@ export class UsersPage {
 
   private update(id: string, result: UserDialogResult): void {
     const { positionId, managerId, ...rest } = result.input;
+    const details = this.staff.update(id, this.canMove() ? { ...rest, positionId, managerId } : rest);
+    // A new username goes through its own (audited) endpoint, after the other details.
+    const username = result.username;
     this.apply(
-      this.staff.update(id, this.canMove() ? { ...rest, positionId, managerId } : rest),
+      username ? details.pipe(switchMap(() => this.staff.changeUsername(id, username))) : details,
       'Saved',
     );
   }
@@ -342,7 +366,7 @@ export class UsersPage {
       .open(ConfirmDialog, {
         data: {
           title: `Delete ${user.name}?`,
-          message: `Only for a record created by mistake. If ${user.name} has any history the server refuses and you can deactivate them instead. The code ${user.employeeCode} is never reused.`,
+          message: `Only for a record created by mistake. If ${user.name} has any history the server refuses and you can deactivate them instead. Their username ${user.username} becomes free again.`,
           confirmLabel: 'Delete',
         },
       })

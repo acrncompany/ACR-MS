@@ -24,6 +24,7 @@ import { TemporaryPasswordDialog } from './admin-dialogs';
 
 interface StaffRow {
   user: StaffMember;
+  username: string;
   employeeCode: string;
   name: string;
   email: string;
@@ -33,7 +34,8 @@ interface StaffRow {
 
 /**
  * Password Manager (Administration). Two areas, each shown only with its permission:
- *  - Staff passwords: issue a new temporary password to someone the admin manages. The admin
+ *  - Staff passwords: issue a new temporary password to anyone except yourself and the people
+ *    above you (the server lists them: GET /users/resettable). The admin
  *    re-enters their own password; the server generates the password, shows it once, ends the
  *    person's sessions and forces a change at next sign-in.
  *  - Client portal credentials: the existing masked / reveal-with-password card, per client.
@@ -130,7 +132,7 @@ interface StaffRow {
         @case ('staff') {
           <div class="pane pane--grid">
             <app-data-page
-              searchPlaceholder="Name, code, email"
+              searchPlaceholder="Name, username, email"
               [columns]="columns()"
               [rows]="rows()"
               [serverSide]="true"
@@ -403,26 +405,39 @@ export class PasswordManagerPage {
   protected readonly rows = computed<StaffRow[]>(() =>
     this.items().map((user) => ({
       user,
-      employeeCode: user.employeeCode,
+      username: user.username,
+      employeeCode: user.employeeCode ?? '',
       name: user.name,
-      email: user.email,
+      email: user.email ?? '',
       position: user.positionName ?? '—',
       status: user.active ? 'Active' : 'Inactive',
     })),
   );
 
   protected readonly columns = computed<ColDef<StaffRow>[]>(() => [
-    { ...textColumn<StaffRow>('employeeCode', 'Code'), minWidth: 110, flex: 0.8, sortable: false },
+    { ...textColumn<StaffRow>('username', 'Username'), minWidth: 130, flex: 1, sortable: false },
+    {
+      ...textColumn<StaffRow>('employeeCode', 'Employee'),
+      minWidth: 110,
+      flex: 0.8,
+      sortable: false,
+      valueFormatter: (p) => p.value || '—',
+    },
     { ...textColumn<StaffRow>('name', 'Name', 2), minWidth: 150, sortable: false },
-    { ...textColumn<StaffRow>('email', 'Email', 2), minWidth: 190, sortable: false },
+    {
+      ...textColumn<StaffRow>('email', 'Email', 2),
+      minWidth: 190,
+      sortable: false,
+      valueFormatter: (p) => p.value || '—',
+    },
     { ...textColumn<StaffRow>('position', 'Position', 2), minWidth: 170, sortable: false },
     { ...statusColumn<StaffRow>('status'), sortable: false },
     iconActionsColumn<StaffRow>([
       {
         icon: 'lock_reset',
         title: 'Reset password',
-        // The server decides too: never yourself, only people below you, only active people.
-        visible: (row) => row.user.canManage === true && row.user.active,
+        // The list holds only people the caller may reset; the server re-checks every reset.
+        visible: (row) => row.user.active,
         run: (row) => this.reset(row.user),
       },
     ]),
@@ -439,7 +454,7 @@ export class PasswordManagerPage {
     this.loading.set(true);
     this.error.set(null);
     this.staff
-      .list({ q: this.search, page: this.page(), pageSize: this.pageSize(), active: true })
+      .resettable({ q: this.search, page: this.page(), pageSize: this.pageSize(), active: true })
       .subscribe({
         next: (result) => {
           this.items.set(result.items);
@@ -481,8 +496,7 @@ export class PasswordManagerPage {
               disableClose: true,
               data: {
                 name: user.name,
-                employeeCode: user.employeeCode,
-                email: user.email,
+                username: user.username,
                 password: temporaryPassword,
                 reason: 'reset',
               },

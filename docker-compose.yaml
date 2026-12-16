@@ -22,5 +22,53 @@ services:
       timeout: 5s
       retries: 5
 
+  # The backend API (profile "app", so `docker compose up -d` in development starts only
+  # postgres). Server: `docker compose --profile app up -d --build backend`. Connects as acrms_app; it
+  # never gets the owner password. Other settings come from backend/.env (see backend/.env.example).
+  backend:
+    profiles: ["app"]
+    build:
+      context: ./backend
+      target: runtime
+    image: acrms-backend:latest
+    container_name: acrms-backend
+    restart: unless-stopped
+    env_file: ./backend/.env
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      # Passwords must be URL-safe (the generated base64url ones are).
+      DATABASE_URL: postgresql://acrms_app:${APP_DB_PASSWORD}@postgres:5432/${DB_NAME}?schema=public
+      MIGRATION_DATABASE_URL: ""
+      FILE_STORAGE_DIR: /app/storage
+    ports:
+      # Only the local reverse proxy (Nginx) reaches it. The container always listens on 3000;
+      # the host port comes from BACKEND_HOST_PORT in the root .env (default 3015, because 3000
+      # is taken on the VPS). Point Nginx at 127.0.0.1:<BACKEND_HOST_PORT>.
+      - "127.0.0.1:${BACKEND_HOST_PORT:-3015}:3000"
+    volumes:
+      - acrms_storage:/app/storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # One-off tools container (profile "tools"): Prisma CLI 7.10.1 + the compiled CLIs, owner role.
+  #   docker compose run --rm migrate                                 # prisma migrate deploy
+  #   docker compose run --rm migrate npx prisma migrate status
+  #   docker compose run --rm migrate node dist/cli/seed-global.js    # global reference seed
+  migrate:
+    profiles: ["tools"]
+    build:
+      context: ./backend
+      target: migrate
+    image: acrms-migrate:latest
+    environment:
+      MIGRATION_DATABASE_URL: postgresql://${DB_USER}:${DB_PASSWORD}@postgres:5432/${DB_NAME}?schema=public
+    depends_on:
+      postgres:
+        condition: service_healthy
+
 volumes:
   acrms_pgdata:
+  # Uploaded files (FILE_STORAGE_DIR). Include it in backups.
+  acrms_storage:

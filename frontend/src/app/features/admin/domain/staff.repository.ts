@@ -1,6 +1,12 @@
 import { Observable } from 'rxjs';
 import { Page, PageQuery } from '../../../core/http/page';
-import { AssignableStaff, NewStaffInput, StaffInput, StaffMember } from './admin.models';
+import {
+  AssignableStaff,
+  LinkableEmployee,
+  NewStaffInput,
+  StaffInput,
+  StaffMember,
+} from './admin.models';
 
 export interface StaffQuery extends PageQuery {
   /** null = both active and inactive. */
@@ -25,10 +31,17 @@ export abstract class StaffRepository {
   abstract assignable(): Observable<AssignableStaff[]>;
   /** Positions the caller may create people in. */
   abstract creatablePositionIds(): Observable<string[]>;
-  /** Preview of the employee code the next create will get (not reserved). */
-  abstract nextCode(): Observable<string>;
+  /**
+   * Active People employees a new login can be linked to (needs `hr.view`; empty without it,
+   * then the username must be typed).
+   */
+  abstract linkableEmployees(): Observable<LinkableEmployee[]>;
   abstract create(input: NewStaffInput): Observable<CreatedStaff>;
   abstract update(id: string, input: Partial<StaffInput>): Observable<StaffMember>;
+  /** Changes someone's sign-in name (audited; never your own). */
+  abstract changeUsername(id: string, username: string): Observable<StaffMember>;
+  /** Password Manager: the people the caller may reset (not themselves, not anyone above). */
+  abstract resettable(query: StaffQuery): Observable<Page<StaffMember>>;
   abstract setActive(id: string, active: boolean): Observable<void>;
   abstract delete(id: string): Observable<void>;
   /**

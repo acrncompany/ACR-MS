@@ -9,9 +9,12 @@ export interface SessionBranch {
 export interface SessionUser {
   id: string;
   name: string;
-  email: string;
-  /** EMP-0001... */
-  employeeCode?: string;
+  /** The sign-in name (lower case). */
+  username: string;
+  /** Contact only; may be absent. */
+  email: string | null;
+  /** The linked employee's People code (e.g. ACR-0002), when the login has one. */
+  employeeCode?: string | null;
   /** An admin set a temporary password: the user must choose their own first. */
   mustChangePassword?: boolean;
   roleId: string;

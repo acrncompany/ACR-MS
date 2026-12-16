@@ -51,10 +51,14 @@ export interface Role {
 /** A staff member as the API returns them. The server decides who may see and manage whom. */
 export interface StaffMember {
   id: string;
-  /** EMP-0001... Issued once by the server, never changed, never reused. */
-  employeeCode: string;
+  /** The sign-in name (lower case), unique per firm. Changed only through `changeUsername`. */
+  username: string;
+  /** The linked People employee (optional) and its permanent code (ACR-0002). */
+  employeeId: string | null;
+  employeeCode: string | null;
   name: string;
-  email: string;
+  /** Contact only; never used to sign in. */
+  email: string | null;
   phone: string | null;
   address: string | null;
   /** ISO date (YYYY-MM-DD). */
@@ -69,7 +73,9 @@ export interface StaffMember {
   roleName: string | null;
   managerId: string | null;
   managerName: string | null;
-  managerCode: string | null;
+  managerUsername: string | null;
+  /** Board/GM positions. */
+  seesAll: boolean;
   /** The existing active/inactive flag (no second status field). */
   active: boolean;
   mustChangePassword: boolean;
@@ -77,10 +83,10 @@ export interface StaffMember {
   canManage?: boolean;
 }
 
-/** What the create/edit form sends. The employee code is issued by the server, never sent. */
+/** What the create/edit form sends. The username changes through its own endpoint. */
 export interface StaffInput {
   name: string;
-  email: string;
+  email: string | null;
   phone: string | null;
   address: string | null;
   dateOfBirth: string | null;
@@ -90,6 +96,10 @@ export interface StaffInput {
 }
 
 export interface NewStaffInput extends StaffInput {
+  /** Optional with an employee link (default: that employee's code in lower case). */
+  username?: string | null;
+  /** The People employee this login belongs to (optional; one login per employee). */
+  employeeId?: string | null;
   /** An admin-chosen password, or generate a temporary one (shown once). */
   password?: string;
   generateTemporaryPassword?: boolean;
@@ -99,7 +109,16 @@ export interface NewStaffInput extends StaffInput {
 export interface AssignableStaff {
   id: string;
   name: string;
-  employeeCode: string;
+  username: string;
+  employeeCode: string | null;
   positionId: string | null;
   positionName: string | null;
+}
+
+/** An active People employee a new login may be linked to. */
+export interface LinkableEmployee {
+  id: string;
+  name: string;
+  /** ACR-0002: the default username, in lower case. */
+  code: string;
 }

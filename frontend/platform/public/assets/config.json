@@ -1,0 +1,14 @@
+{
+  "branding": {
+    "productName": "ACR-MS Platform",
+    "tagline": "Tenant administration",
+    "logoUrl": "assets/logo.svg"
+  },
+  "api": {
+    "baseUrl": "/platform-api/v1"
+  },
+  "locale": {
+    "currency": "INR",
+    "locale": "en-IN"
+  }
+}

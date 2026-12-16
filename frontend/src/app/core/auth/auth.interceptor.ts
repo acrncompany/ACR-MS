@@ -12,8 +12,9 @@ import { AppConfigService } from '../config/app-config.service';
 import { AuthService } from './auth.service';
 import { SessionService } from './session.service';
 
-/** Endpoints that authenticate by cookie or credentials, not by access token. */
-const CREDENTIAL_ENDPOINT = /\/auth\/(login|refresh|logout|logout-all)(\?|$)/;
+/** Endpoints that authenticate by cookie, credentials or invite token, not by access token. */
+const CREDENTIAL_ENDPOINT =
+  /\/auth\/(login|refresh|logout|logout-all|invite\/inspect|invite\/accept)(\?|$)/;
 
 function isPasswordChangeRequired(error: HttpErrorResponse): boolean {
   return (

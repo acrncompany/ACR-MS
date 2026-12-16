@@ -52,15 +52,6 @@
 
       <span class="spacer"></span>
 
-      @if (mockFeatures.length) {
-        <span
-          class="mock-chip"
-          [title]="'Sample data (no backend yet): ' + mockFeatures.join(', ')"
-        >
-          Mock data
-        </span>
-      }
-
       <button
         mat-icon-button
         type="button"
@@ -75,7 +66,7 @@
         @if (!isMobile()) {
           <span class="user__text">
             <strong>{{ user()?.name }}</strong>
-            <small>{{ user()?.role }} · {{ user()?.department }}</small>
+            <small>{{ user()?.subtitle }}</small>
           </span>
           <mat-icon class="user__caret">expand_more</mat-icon>
         }
@@ -83,18 +74,17 @@
       <mat-menu #userMenu="matMenu" xPosition="before">
         <div class="user-menu__header">
           <strong>{{ user()?.name }}</strong>
-          <small>{{ user()?.role }}</small>
-          <small>{{ user()?.department }} · {{ user()?.email }}</small>
+          @for (line of user()?.details ?? []; track $index) {
+            <small>{{ line }}</small>
+          }
         </div>
         <mat-divider />
-        <button mat-menu-item type="button" (click)="signOut()">
-          <mat-icon>logout</mat-icon>
-          <span>Sign out</span>
-        </button>
-        <button mat-menu-item type="button" (click)="signOutEverywhere()">
-          <mat-icon>devices</mat-icon>
-          <span>Sign out of all devices</span>
-        </button>
+        @for (action of menuActions(); track action.label) {
+          <button mat-menu-item type="button" (click)="action.run()">
+            <mat-icon>{{ action.icon }}</mat-icon>
+            <span>{{ action.label }}</span>
+          </button>
+        }
       </mat-menu>
     </header>
 
@@ -108,8 +98,9 @@
             <p>Welcome to {{ branding.productName }}. Here is your workspace for today.</p>
           </div>
           <div class="welcome__meta">
-            <span class="welcome__chip">{{ current.role }}</span>
-            <span class="welcome__chip">{{ current.department }}</span>
+            @for (chip of current.chips; track $index) {
+              <span class="welcome__chip">{{ chip }}</span>
+            }
             <span class="welcome__date">{{ today }}</span>
           </div>
         </section>

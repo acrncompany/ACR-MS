@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -9,6 +8,7 @@ import { Router } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
 import { SessionService } from '../../../core/auth/session.service';
 import { toApiError } from '../../../core/http/api-error';
+import { AuthCard } from '../../../shared/components/auth-card/auth-card';
 
 /** Same rules as the server (which is what actually enforces them): shown to help, not to decide. */
 const MIN_LENGTH = 12;
@@ -20,100 +20,61 @@ const MIN_LENGTH = 12;
 @Component({
   selector: 'app-change-password-page',
   imports: [
+    AuthCard,
     ReactiveFormsModule,
     MatButtonModule,
-    MatCardModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
   ],
   template: `
-    <main class="wrap">
-      <mat-card appearance="outlined" class="card">
-        <h1>Choose your password</h1>
-        <p class="sub">
-          @if (forced()) {
-            Your administrator gave you a temporary password. Choose your own to continue.
-          } @else {
-            Choose a new password.
+    <app-auth-card heading="Choose your password">
+      <p authSubtitle>
+        @if (forced()) {
+          Your administrator gave you a temporary password. Choose your own to continue.
+        } @else {
+          Choose a new password.
+        }
+      </p>
+      <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        <mat-form-field appearance="outline">
+          <mat-label>{{ forced() ? 'Temporary password' : 'Current password' }}</mat-label>
+          <input
+            matInput
+            type="password"
+            formControlName="current"
+            autocomplete="current-password"
+          />
+          @if (form.controls.current.invalid && form.controls.current.touched) {
+            <mat-error>Required</mat-error>
           }
-        </p>
-        <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
-          <mat-form-field appearance="outline">
-            <mat-label>{{ forced() ? 'Temporary password' : 'Current password' }}</mat-label>
-            <input
-              matInput
-              type="password"
-              formControlName="current"
-              autocomplete="current-password"
-            />
-            @if (form.controls.current.invalid && form.controls.current.touched) {
-              <mat-error>Required</mat-error>
-            }
-          </mat-form-field>
-          <mat-form-field appearance="outline">
-            <mat-label>New password</mat-label>
-            <input matInput type="password" formControlName="next" autocomplete="new-password" />
-            <mat-hint>12+ characters: upper, lower, digit, symbol</mat-hint>
-            @if (form.controls.next.invalid && form.controls.next.touched) {
-              <mat-error>Use at least {{ minLength }} characters</mat-error>
-            }
-          </mat-form-field>
-          <mat-form-field appearance="outline">
-            <mat-label>Repeat new password</mat-label>
-            <input matInput type="password" formControlName="repeat" autocomplete="new-password" />
-            @if (form.hasError('mismatch') && form.controls.repeat.touched) {
-              <mat-error>The passwords do not match</mat-error>
-            }
-          </mat-form-field>
-          @if (error()) {
-            <p class="error" role="alert">{{ error() }}</p>
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>New password</mat-label>
+          <input matInput type="password" formControlName="next" autocomplete="new-password" />
+          <mat-hint>12+ characters: upper, lower, digit, symbol</mat-hint>
+          @if (form.controls.next.invalid && form.controls.next.touched) {
+            <mat-error>Use at least {{ minLength }} characters</mat-error>
           }
-          <div class="actions">
-            <button mat-button type="button" (click)="signOut()">Sign out</button>
-            <button mat-flat-button type="submit" [disabled]="saving()">
-              <mat-icon>lock_reset</mat-icon> Save password
-            </button>
-          </div>
-        </form>
-      </mat-card>
-    </main>
-  `,
-  styles: `
-    .wrap {
-      display: grid;
-      place-items: center;
-      min-height: 100dvh;
-      padding: 1.25rem;
-      background: var(--mat-sys-surface-container-lowest);
-    }
-    .card {
-      width: min(28rem, 100%);
-      padding: 1.5rem;
-    }
-    h1 {
-      margin: 0 0 0.25rem;
-      font: var(--mat-sys-headline-small);
-    }
-    .sub {
-      margin: 0 0 1rem;
-      color: var(--mat-sys-on-surface-variant);
-    }
-    form {
-      display: flex;
-      flex-direction: column;
-      gap: 0.5rem;
-    }
-    .error {
-      margin: 0;
-      color: var(--mat-sys-error);
-      font: var(--mat-sys-body-medium);
-    }
-    .actions {
-      display: flex;
-      justify-content: space-between;
-      margin-top: 0.75rem;
-    }
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Repeat new password</mat-label>
+          <input matInput type="password" formControlName="repeat" autocomplete="new-password" />
+          @if (form.hasError('mismatch') && form.controls.repeat.touched) {
+            <mat-error>The passwords do not match</mat-error>
+          }
+        </mat-form-field>
+        @if (error()) {
+          <p class="auth-card__error" role="alert">{{ error() }}</p>
+        }
+        <div class="auth-card__actions">
+          <button mat-button type="button" (click)="signOut()">Sign out</button>
+          <button mat-flat-button type="submit" [disabled]="saving()">
+            <mat-icon>lock_reset</mat-icon> Save password
+          </button>
+        </div>
+      </form>
+    </app-auth-card>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

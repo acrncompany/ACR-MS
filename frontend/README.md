@@ -1,25 +1,34 @@
 # ACR-MS Frontend
 
-Angular (standalone, SCSS) + Angular Material (Material 3) + AG Grid Community. Runs on mock data, no backend needed.
+Angular (standalone, SCSS) + Angular Material (Material 3) + AG Grid Community. Talks only to the real backend (`/api`, proxied in development); there is no mock data.
 
 ## Run
 
 ```bash
 npm install
-npm start          # http://localhost:4300
+npm start                # tenant app, http://localhost:4300
+npm run start:platform   # platform (super admin) app, http://platform.localhost:4301
 ```
 
-Click **Login as Admin (Demo)** on the login page (or sign in with any email and password). This works only while `mockMode` is `true` in `public/assets/config.json`: every repository then uses its mock and no request is sent to the backend. Set `mockMode` to `false` to use the real API. Never ship with `mockMode` enabled.
+Start the backend first (`../backend/README.md`). Sign in with a Firm ID, username and password: a firm created in the platform app, or locally with `npm run dev:demo-tenant` in `backend/`. There are no quick-login buttons.
+
+The platform app answers only on the host in the backend's `PLATFORM_ORIGIN`
+(`http://platform.localhost:4301`); its proxy (`proxy.platform.conf.json`) keeps that Host
+(`changeOrigin: false`). Create the first platform admin with `npm run platform:create-admin` in
+`backend/`.
 
 ## Scripts
 
-| Command                | Purpose          |
-| ---------------------- | ---------------- |
-| `npm start`            | Dev server       |
-| `npm run build`        | Production build |
-| `npm run lint`         | ESLint           |
-| `npm run format`       | Prettier (write) |
-| `npm run format:check` | Prettier (check) |
+| Command                  | Purpose                                     |
+| ------------------------ | ------------------------------------------- |
+| `npm start`              | Tenant app dev server                       |
+| `npm run start:platform` | Platform app dev server                     |
+| `npm run build`          | Production build of both apps               |
+| `npm run build:platform` | Production build of the platform app        |
+| `npm run icons`          | Regenerate the icon font subset (both apps) |
+| `npm run lint`           | ESLint (both apps, with import boundaries)  |
+| `npm run format`         | Prettier (write)                            |
+| `npm run format:check`   | Prettier (check)                            |
 
 ## Runtime config
 
@@ -29,8 +38,11 @@ branding (product name, tagline, logo, optional `cssVariables` overrides such as
 ## Structure
 
 `src/app/core` (guards, interceptors, config, layout), `shared` (pipes, components),
-`features/<feature>/{domain,data,presentation}`.
+`features/<feature>/{domain,data,presentation}`. The platform app lives in `platform/src/app`
+(same layout) and reuses `src/styles.scss` and the shared components, including the shared
+`app-shell` (each app supplies a `ShellContext`). ESLint keeps the apps apart: the tenant app never
+imports the platform app, and the platform app never imports tenant features, auth or layout.
 
-To switch from mock to real API, change the provider in each feature's `*.providers.ts`
-(and `core/layout/shell.providers.ts`). `MockAuthRepository` is development only and must never
-ship to production.
+Each feature binds its abstract repository to the API implementation in its `*.providers.ts`.
+Parts without a backend yet (Dashboard key figures, HR attendance and leave) show the shared
+`app-empty-state`, never sample data.

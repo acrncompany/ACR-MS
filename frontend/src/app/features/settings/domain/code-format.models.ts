@@ -5,7 +5,7 @@ export interface CodeFormatEntry {
   usedIn: string;
   /** True when the tenant changed the default. */
   custom: boolean;
-  /** The format in force, e.g. "EMP-0001". */
+  /** The format in force, e.g. "CLI-0001". */
   pattern: string;
   prefix: string | null;
   digits: number | null;

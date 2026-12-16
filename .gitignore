@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-scripts/
 .angular/
 coverage/
 
@@ -7,6 +8,7 @@ coverage/
 .env
 .env.*
 !.env.example
+!.env.*.example
 
 # Generated Prisma client
 backend/src/generated/

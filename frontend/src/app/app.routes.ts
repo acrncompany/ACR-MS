@@ -18,6 +18,12 @@ export const routes: Routes = [
     loadChildren: () => import('./features/auth/auth.routes').then((m) => m.AUTH_ROUTES),
   },
   {
+    // Public: a new tenant's owner sets a password with the one-time link from the platform app.
+    path: 'accept-invite',
+    loadComponent: () =>
+      import('./features/auth/presentation/accept-invite-page').then((m) => m.AcceptInvitePage),
+  },
+  {
     // A user with a temporary password chooses their own here before anything else.
     path: 'change-password',
     canActivate: [signedInGuard],
@@ -57,7 +63,8 @@ export const routes: Routes = [
     path: '',
     canActivate: [authGuard],
     providers: shellProviders,
-    loadComponent: () => import('./core/layout/shell').then((m) => m.Shell),
+    loadComponent: () =>
+      import('./shared/components/app-shell/app-shell').then((m) => m.AppShell),
     children: [
       // "/" goes to the first page the signed-in role may open.
       { path: '', pathMatch: 'full', canActivate: [homeRedirectGuard], children: [] },

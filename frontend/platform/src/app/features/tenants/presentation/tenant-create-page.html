@@ -1,0 +1,157 @@
+@if (created(); as done) {
+  <app-page-header title="Tenant created" [badge]="done.firmCode">
+    <a mat-stroked-button routerLink="/tenants"><mat-icon>arrow_back</mat-icon> Tenants</a>
+    <a mat-flat-button [routerLink]="['/tenants', done.tenantId]">
+      <mat-icon>apartment</mat-icon> Open tenant
+    </a>
+  </app-page-header>
+  <mat-card appearance="outlined" class="card">
+    <h2>Owner invite</h2>
+    <p class="hint">
+      The owner signs in with Firm ID <strong>{{ done.firmCode }}</strong> and username
+      <strong>{{ done.ownerUsername }}</strong> after choosing a password with this link.
+    </p>
+    <app-invite-link-panel [invite]="done.invite" [ownerLabel]="done.ownerUsername" />
+  </mat-card>
+} @else if (loadError(); as message) {
+  <p class="error" role="alert">{{ message }}</p>
+} @else if (reference(); as ref) {
+  <app-page-header title="New tenant">
+    <app-form-actions cancelLink="/tenants" formId="tenant-form" [saving]="saving()" saveLabel="Create" />
+  </app-page-header>
+
+  @if (problems().length) {
+    <div class="problems" role="alert">
+      <strong>The tenant was not created:</strong>
+      <ul>
+        @for (problem of problems(); track problem) {
+          <li>{{ problem }}</li>
+        }
+      </ul>
+    </div>
+  }
+
+  <form id="tenant-form" class="form" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    <mat-card appearance="outlined" class="card">
+      <h2>Firm</h2>
+      <p class="hint">
+        The Firm ID is typed at sign-in and never changes. Country and currency are fixed after
+        creation. An empty client code prefix keeps the default (CLI).
+      </p>
+      <div class="grid">
+        <mat-form-field appearance="outline">
+          <mat-label>Firm ID</mat-label>
+          <input
+            matInput
+            formControlName="firmCode"
+            autocomplete="off"
+            autocapitalize="characters"
+            (blur)="checkFirmCode()"
+          />
+          @if (form.controls.firmCode.invalid) {
+            <mat-error>3 to 12 letters or digits</mat-error>
+          }
+        </mat-form-field>
+        <div class="field-box">
+          <span class="field-box__label">Status</span>
+          <mat-radio-group formControlName="status" aria-label="Status">
+            <mat-radio-button value="ACTIVE" disableRipple>Active</mat-radio-button>
+            <mat-radio-button value="TRIAL" disableRipple>Trial</mat-radio-button>
+          </mat-radio-group>
+        </div>
+        <mat-form-field appearance="outline">
+          <mat-label>Client code prefix</mat-label>
+          <input matInput formControlName="clientPrefix" autocomplete="off" placeholder="CLI" />
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Country</mat-label>
+          <mat-select formControlName="countryCode">
+            @for (country of ref.countries; track country.isoCode) {
+              <mat-option [value]="country.isoCode">{{ country.name }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Currency</mat-label>
+          <mat-select formControlName="currencyCode">
+            @for (currency of ref.currencies; track currency.code) {
+              <mat-option [value]="currency.code">{{ currency.code }} · {{ currency.name }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      </div>
+      @if (firmCodeProblem(); as problem) {
+        <p class="error" role="alert">Firm ID: {{ problem }}</p>
+      }
+    </mat-card>
+
+    <mat-card appearance="outlined" class="card">
+      <h2>Owner</h2>
+      <p class="hint">
+        Gets the Board position and role and signs in with this username (e.g. owner). No password:
+        they choose one with the invite link.
+      </p>
+      <div class="grid">
+        <mat-form-field appearance="outline">
+          <mat-label>Name</mat-label>
+          <input matInput formControlName="ownerName" autocomplete="off" />
+          @if (form.controls.ownerName.invalid) {
+            <mat-error>Name is required</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Username</mat-label>
+          <input matInput formControlName="ownerUsername" autocomplete="off" autocapitalize="none" />
+          @if (form.controls.ownerUsername.invalid) {
+            <mat-error>3 to 64 letters, digits, . _ - &#64;</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Email (optional)</mat-label>
+          <input matInput type="email" formControlName="ownerEmail" autocomplete="off" />
+          @if (form.controls.ownerEmail.invalid) {
+            <mat-error>Not a valid email</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Phone (optional)</mat-label>
+          <input matInput formControlName="ownerPhone" autocomplete="off" />
+        </mat-form-field>
+      </div>
+    </mat-card>
+
+    <mat-card appearance="outlined" class="card">
+      <h2>First branch</h2>
+      <div class="grid">
+        <mat-form-field appearance="outline">
+          <mat-label>Branch code</mat-label>
+          <input matInput formControlName="branchCode" autocomplete="off" />
+          @if (form.controls.branchCode.invalid) {
+            <mat-error>Up to 20 letters, digits, - or _</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field appearance="outline" class="span-2">
+          <mat-label>Branch name</mat-label>
+          <input matInput formControlName="branchName" autocomplete="off" />
+          @if (form.controls.branchName.invalid) {
+            <mat-error>Branch name is required</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Address line 1</mat-label>
+          <input matInput formControlName="branchAddress1" autocomplete="off" />
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Address line 2</mat-label>
+          <input matInput formControlName="branchAddress2" autocomplete="off" />
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Postal code</mat-label>
+          <input matInput formControlName="branchPostalCode" autocomplete="off" />
+        </mat-form-field>
+      </div>
+    </mat-card>
+
+    <app-tenant-settings-fields [form]="settings" [reference]="ref" />
+  </form>
+}

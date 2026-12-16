@@ -1,5 +1,4 @@
 import { Provider } from '@angular/core';
-import { provideRepository } from '../../core/config/repository-provider';
 import { agentsProviders } from '../agents/agents.providers';
 import { clientsProviders } from '../clients/clients.providers';
 import { worksProviders } from '../works/works.providers';
@@ -12,7 +11,7 @@ export const worksheetsProviders: Provider[] = [
   ...clientsProviders,
   ...agentsProviders,
   ...worksProviders,
-  // Work sheets only exist against the backend (no mock).
-  provideRepository(WorksheetRepository, 'worksheets', null, ApiWorksheetRepository),
+  // Work sheets only exist against the backend.
+  { provide: WorksheetRepository, useClass: ApiWorksheetRepository },
   WorksheetContext,
 ];
