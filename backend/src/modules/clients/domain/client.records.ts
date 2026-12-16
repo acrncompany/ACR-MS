@@ -1,12 +1,11 @@
-export type KycStatusValue = 'done' | 'pending';
+export type ClientTypeValue = 'individual' | 'corporate';
 
 export interface DirectorRecord {
   id: string;
   name: string;
-  din: string | null;
-  phone: string | null;
+  designation: string | null;
+  mobile: string | null;
   email: string | null;
-  kycStatus: KycStatusValue;
 }
 
 /** A client as the API returns it. Portal credentials are NEVER part of it. */
@@ -15,52 +14,73 @@ export interface ClientRecord {
   /** CLI-0001... Permanent, issued once, never reused. */
   clientCode: string;
   branchId: string;
+  clientType: ClientTypeValue;
   name: string;
-  address: string;
   city: string | null;
+  district: string | null;
+  pinCode: number | null;
+  state: string | null;
+  country: string | null;
+  landmark: string | null;
   email: string | null;
   phone: string | null;
-  /** Key of the organisation type (e.g. "pvt-co"). */
-  organisationType: string;
-  organisationTypeLabel: string;
+  pan: string;
+  /** Individual only: ISO date YYYY-MM-DD. */
+  dateOfBirth: string | null;
+  /** Corporate only (null for an individual): key of the organisation type, e.g. "pvt-co". */
+  organisationType: string | null;
+  organisationTypeLabel: string | null;
   cinFrn: string | null;
   /** ISO date YYYY-MM-DD. */
   incorporationDate: string | null;
-  pan: string;
   gstin: string | null;
-  previousAuditor: string | null;
   active: boolean;
+  /** Always empty for an individual. */
   directors: DirectorRecord[];
   lawKeys: string[];
-  teamIds: string[];
-  team: string[];
 }
 
 export interface ClientDetail extends ClientRecord {
   /** Which credential fields hold a value (never the values). */
   credentialsSet: string[];
+  /** The stored user IDs (plain text, by field). Passwords are never part of it. */
+  credentialValues: Record<string, string>;
 }
 
-export interface ClientWrite {
+interface ClientWriteBase {
   name: string;
-  address: string;
   city: string | null;
+  district: string | null;
+  pinCode: number | null;
+  state: string | null;
+  country: string | null;
+  landmark: string | null;
   email: string | null;
   phone: string | null;
+  pan: string;
+  lawKeys: string[];
+}
+
+export interface IndividualClientWrite extends ClientWriteBase {
+  clientType: 'individual';
+  dateOfBirth: string | null;
+}
+
+export interface CorporateClientWrite extends ClientWriteBase {
+  clientType: 'corporate';
   organisationType: string;
   cinFrn: string | null;
   incorporationDate: string | null;
-  pan: string;
   gstin: string | null;
-  previousAuditor: string | null;
   directors: Omit<DirectorRecord, 'id'>[];
-  lawKeys: string[];
-  teamIds: string[];
 }
+
+export type ClientWrite = IndividualClientWrite | CorporateClientWrite;
 
 export interface ClientQuery {
   q: string | null;
   active: boolean | null;
+  clientType: ClientTypeValue | null;
   /** null = every branch the tenant has. */
   branchIds: string[] | null;
   page: number;
@@ -77,7 +97,6 @@ export interface ClientPage {
 export interface ReferenceData {
   organisationTypes: { key: string; label: string }[];
   laws: { key: string; label: string }[];
-  kycStatuses: { key: KycStatusValue; label: string }[];
 }
 
 export interface ClientAuditSpec {

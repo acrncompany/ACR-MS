@@ -63,6 +63,11 @@ export class AuthService implements OnDestroy {
     );
   }
 
+  /** Checks the signed-in user's own password (to unlock sensitive pages). Never stored. */
+  verifyPassword(password: string): Observable<void> {
+    return this.repo.verifyPassword(password);
+  }
+
   /** Chooses a new password; the other sessions of the user end, this one stays. */
   changePassword(currentPassword: string, newPassword: string): Observable<void> {
     return this.repo

@@ -1,14 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../core/database/prisma.service.js';
-import { ActiveUser, LoginFailureResult, UserEntity } from '../domain/user.entity.js';
+import { ActiveUser, LoginFailureResult, UserEntity, UserSummary } from '../domain/user.entity.js';
 import { UserRepository } from '../domain/user.repository.js';
 
 const USER_SELECT = {
   id: true,
   tenantId: true,
+  username: true,
   email: true,
   name: true,
-  employeeCode: true,
+  employee: { select: { code: true } },
   passwordHash: true,
   mustChangePassword: true,
   status: true,
@@ -17,6 +18,35 @@ const USER_SELECT = {
   lockedUntil: true,
 } as const;
 
+type UserRow = Omit<UserEntity, 'employeeCode'> & { employee: { code: string } | null };
+
+const toEntity = ({ employee, ...row }: UserRow): UserEntity => ({
+  ...row,
+  employeeCode: employee?.code ?? null,
+});
+
+const SUMMARY_SELECT = {
+  id: true,
+  name: true,
+  status: true,
+  deletedAt: true,
+  position: { select: { name: true, code: true } },
+} as const;
+
+const toSummary = (row: {
+  id: string;
+  name: string;
+  status: string;
+  deletedAt: Date | null;
+  position: { name: string; code: string } | null;
+}): UserSummary => ({
+  id: row.id,
+  name: row.name,
+  positionName: row.position?.name ?? null,
+  positionCode: row.position?.code ?? null,
+  active: row.status === 'ACTIVE' && !row.deletedAt,
+});
+
 @Injectable()
 export class PrismaUserRepository extends UserRepository {
   constructor(private readonly prisma: PrismaService) {
@@ -24,18 +54,20 @@ export class PrismaUserRepository extends UserRepository {
   }
 
   // tenantId is added automatically by the tenant-scope extension.
-  async findByEmail(email: string): Promise<UserEntity | null> {
-    return this.prisma.client.user.findFirst({
-      where: { email, deletedAt: null },
+  async findByUsername(username: string): Promise<UserEntity | null> {
+    const row = await this.prisma.client.user.findFirst({
+      where: { username, deletedAt: null },
       select: USER_SELECT,
     });
+    return row ? toEntity(row) : null;
   }
 
   async findById(id: string): Promise<UserEntity | null> {
-    return this.prisma.client.user.findFirst({
+    const row = await this.prisma.client.user.findFirst({
       where: { id, deletedAt: null },
       select: USER_SELECT,
     });
+    return row ? toEntity(row) : null;
   }
 
   async setPassword(userId: string, passwordHash: string, mustChange: boolean): Promise<void> {
@@ -50,12 +82,19 @@ export class PrismaUserRepository extends UserRepository {
     });
   }
 
-  listActive(): Promise<ActiveUser[]> {
-    return this.prisma.client.user.findMany({
+  async listActive(): Promise<ActiveUser[]> {
+    const rows = await this.prisma.client.user.findMany({
       where: { deletedAt: null, status: 'ACTIVE' },
-      select: { id: true, name: true, employeeCode: true, positionId: true },
+      select: {
+        id: true,
+        name: true,
+        username: true,
+        positionId: true,
+        employee: { select: { code: true } },
+      },
       orderBy: { name: 'asc' },
     });
+    return rows.map(({ employee, ...row }) => ({ ...row, employeeCode: employee?.code ?? null }));
   }
 
   async findActiveIds(ids: string[]): Promise<string[]> {
@@ -65,6 +104,39 @@ export class PrismaUserRepository extends UserRepository {
       select: { id: true },
     });
     return rows.map((r) => r.id);
+  }
+
+  subtreeIds(userId: string): Promise<string[]> {
+    // Recursive CTE; raw SQL is only safe inside tx (it sets app.tenant_id for row-level security).
+    return this.prisma.tx(async (tx) => {
+      const rows = await tx.$queryRaw<{ id: string }[]>`
+        WITH RECURSIVE sub AS (
+          SELECT id FROM users WHERE id = ${userId}::uuid AND "deletedAt" IS NULL
+          UNION
+          SELECT u.id FROM users u JOIN sub ON u."managerId" = sub.id WHERE u."deletedAt" IS NULL
+        )
+        SELECT id FROM sub`;
+      return rows.map((r) => r.id);
+    });
+  }
+
+  async summaries(ids: string[]): Promise<UserSummary[]> {
+    if (!ids.length) return [];
+    const rows = await this.prisma.client.user.findMany({
+      where: { id: { in: ids } },
+      select: SUMMARY_SELECT,
+    });
+    return rows.map(toSummary);
+  }
+
+  async listActiveInPositions(positionCodes: string[]): Promise<UserSummary[]> {
+    if (!positionCodes.length) return [];
+    const rows = await this.prisma.client.user.findMany({
+      where: { deletedAt: null, status: 'ACTIVE', position: { code: { in: positionCodes } } },
+      select: SUMMARY_SELECT,
+      orderBy: { name: 'asc' },
+    });
+    return rows.map(toSummary);
   }
 
   recordLoginFailure(

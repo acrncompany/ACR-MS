@@ -2,8 +2,10 @@ import { Injectable, computed, inject } from '@angular/core';
 import { AppConfigService } from '../../../core/config/app-config.service';
 import { addDays, todayIso } from '../../../shared/utils/date';
 import { loaded } from '../../../shared/utils/loaded';
+import { AgentRepository } from '../../agents/domain/agent.repository';
 import { ClientRepository } from '../../clients/domain/client.repository';
-import { WorkSheet } from '../domain/worksheet.models';
+import { WorkRepository } from '../../works/domain/work.repository';
+import { WorkSheet, WorkType } from '../domain/worksheet.models';
 import { WorksheetRepository } from '../domain/worksheet.repository';
 import {
   availableActions,
@@ -22,8 +24,8 @@ export interface SheetRow {
   workNo: string;
   clientName: string;
   clientCode: string;
+  /** The sheet's works (Nature of work), joined. */
   workType: string;
-  period: string;
   stageKey: string;
   stage: string;
   stageOrder: number;
@@ -49,11 +51,19 @@ export interface SheetRow {
 export class WorksheetContext {
   readonly repo = inject(WorksheetRepository);
   private readonly clientRepo = inject(ClientRepository);
+  private readonly agentRepo = inject(AgentRepository);
+  private readonly workRepo = inject(WorkRepository);
   readonly locale = inject(AppConfigService).config.locale;
 
   private readonly clientList = loaded(() => this.clientRepo.listAll());
   readonly clients = this.clientList.rows;
-  readonly reloadClients = this.clientList.reload;
+  /** Agents for the Reference dropdown (id, code, name). */
+  readonly agents = loaded(() => this.agentRepo.options()).rows;
+  private readonly works = loaded(() => this.workRepo.options()).rows;
+  /** "Nature of work" comes from the Works master (Masters > Works); the key is the work's id. */
+  readonly workTypes = computed<WorkType[]>(() =>
+    this.works().map((w) => ({ key: w.id, label: w.name })),
+  );
   readonly today = todayIso();
   readonly weekEnd = addDays(this.today, 7);
   readonly monthPrefix = this.today.slice(0, 7);
@@ -63,8 +73,13 @@ export class WorksheetContext {
     () => new Map(this.clients().map((c) => [c.id, c.clientCode])),
   );
   private readonly typeLabels = computed(
-    () => new Map(this.repo.workTypes().map((t) => [t.key, t.label])),
+    () => new Map(this.workTypes().map((t) => [t.key, t.label])),
   );
+
+  /** Name of the agent who referred the work; '' when none. */
+  agentName(id: string): string {
+    return this.agents().find((a) => a.id === id)?.name ?? '';
+  }
 
   clientName(id: string): string {
     return this.clientNames().get(id) ?? '—';
@@ -74,8 +89,9 @@ export class WorksheetContext {
     return this.clientCodes().get(id) ?? '';
   }
 
-  typeLabel(key: string): string {
-    return this.typeLabels().get(key) ?? key;
+  /** Names of the works, in the order chosen ("GST, TDS"). */
+  worksLabel(ids: readonly string[]): string {
+    return ids.map((id) => this.typeLabels().get(id) ?? '—').join(', ');
   }
 
   stageLabel(key: string): string {
@@ -109,8 +125,7 @@ export class WorksheetContext {
         workNo: sheet.workNo,
         clientName: this.clientName(sheet.clientId),
         clientCode: this.clientCode(sheet.clientId),
-        workType: this.typeLabel(sheet.workTypeKey),
-        period: sheet.period,
+        workType: this.worksLabel(sheet.workIds),
         stageKey: sheet.stage,
         stage: stage?.label ?? sheet.stage,
         stageOrder: stage?.order ?? 0,

@@ -1,10 +1,10 @@
 import { Observable } from 'rxjs';
 import { Session } from '../../../core/auth/session.service';
-import { LoginCredentials } from './auth.models';
+import { InviteSummary, LoginCredentials } from './auth.models';
 
 /**
- * Contract for authentication. The tenant is resolved by the backend (subdomain/host),
- * never supplied by the client form.
+ * Contract for authentication. ONE sign-in page for every firm: the Firm ID on the form names
+ * the company at sign-in; afterwards the backend takes the tenant only from the session.
  */
 export abstract class AuthRepository {
   /** Signs in and returns the session (access token plus the signed-in user's profile). */
@@ -18,5 +18,11 @@ export abstract class AuthRepository {
   /** Ends every session of the user, on all devices. */
   abstract logoutAll(): Observable<void>;
   /** The user chooses their own password (required after an admin set a temporary one). */
+  /** Re-authentication only: succeeds when the password is the signed-in user's, changes nothing. */
+  abstract verifyPassword(password: string): Observable<void>;
   abstract changePassword(currentPassword: string, newPassword: string): Observable<void>;
+  /** Public: who the one-time owner invite is for. Errors when it is invalid or expired. */
+  abstract inspectInvite(token: string): Observable<InviteSummary>;
+  /** Public: the tenant owner sets a password with the invite (single use). */
+  abstract acceptInvite(token: string, password: string): Observable<void>;
 }

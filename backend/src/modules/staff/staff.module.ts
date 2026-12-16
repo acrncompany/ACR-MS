@@ -3,17 +3,22 @@ import { AuditModule } from '../audit/audit.module.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { ClientsModule } from '../clients/clients.module.js';
 import { OrganizationModule } from '../organization/organization.module.js';
+import { PeopleModule } from '../people/people.module.js';
 import { UserModule } from '../user/user.module.js';
+import { WorksheetsModule } from '../worksheets/worksheets.module.js';
 import { PrismaStaffRepository } from './data/prisma-staff.repository.js';
 import { StaffRepository } from './domain/staff.repository.js';
 import {
+  ChangeStaffUsernameUseCase,
   CreateStaffUseCase,
   DeleteStaffUseCase,
   GetStaffUseCase,
   ListAssignableStaffUseCase,
   ListCreatablePositionsUseCase,
+  ListResettableStaffUseCase,
   ListStaffUseCase,
-  PeekStaffCodeUseCase,
+  PasswordResetScope,
+  ResetStaffPasswordUseCase,
   SetStaffActiveUseCase,
   StaffScope,
   UpdateStaffUseCase,
@@ -21,7 +26,15 @@ import {
 import { StaffController } from './presentation/staff.controller.js';
 
 @Module({
-  imports: [AuditModule, AuthModule, ClientsModule, OrganizationModule, UserModule],
+  imports: [
+    AuditModule,
+    AuthModule,
+    ClientsModule,
+    OrganizationModule,
+    PeopleModule,
+    UserModule,
+    WorksheetsModule,
+  ],
   controllers: [StaffController],
   providers: [
     { provide: StaffRepository, useClass: PrismaStaffRepository },
@@ -31,10 +44,13 @@ import { StaffController } from './presentation/staff.controller.js';
     ListAssignableStaffUseCase,
     ListCreatablePositionsUseCase,
     CreateStaffUseCase,
-    PeekStaffCodeUseCase,
+    PasswordResetScope,
+    ListResettableStaffUseCase,
+    ChangeStaffUsernameUseCase,
     UpdateStaffUseCase,
     SetStaffActiveUseCase,
     DeleteStaffUseCase,
+    ResetStaffPasswordUseCase,
   ],
 })
 export class StaffModule {}

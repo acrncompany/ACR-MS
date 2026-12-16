@@ -1,7 +1,7 @@
 import { ConflictError, ValidationError } from '../errors/app-error.js';
 
 /** The Prisma error code of a thrown value, if it is a Prisma known-request error. */
-function prismaCode(error: unknown): string | undefined {
+export function prismaCode(error: unknown): string | undefined {
   if (typeof error === 'object' && error !== null && 'code' in error) {
     const code = (error as { code: unknown }).code;
     return typeof code === 'string' ? code : undefined;

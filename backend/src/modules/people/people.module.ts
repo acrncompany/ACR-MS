@@ -3,10 +3,12 @@ import { AuditModule } from '../audit/audit.module.js';
 import { PrismaPeopleRepository } from './data/prisma-people.repository.js';
 import { PeopleRepository } from './domain/people.repository.js';
 import {
+  BulkCreateHrPeopleUseCase,
   CreateHrDepartmentUseCase,
   CreateHrDesignationUseCase,
   CreateHrPersonUseCase,
   DeleteHrPersonUseCase,
+  FindEmployeeForLoginUseCase,
   GetHrAdditionalDocumentUseCase,
   GetHrDocumentUseCase,
   GetHrPersonUseCase,
@@ -35,12 +37,15 @@ import { PeopleController } from './presentation/people.controller.js';
     CreateHrDepartmentUseCase,
     CreateHrDesignationUseCase,
     CreateHrPersonUseCase,
+    BulkCreateHrPeopleUseCase,
     UpdateHrPersonUseCase,
     DeleteHrPersonUseCase,
+    FindEmployeeForLoginUseCase,
     UploadHrDocumentUseCase,
     GetHrDocumentUseCase,
     UploadHrAdditionalDocumentUseCase,
     GetHrAdditionalDocumentUseCase,
   ],
+  exports: [FindEmployeeForLoginUseCase],
 })
 export class PeopleModule {}

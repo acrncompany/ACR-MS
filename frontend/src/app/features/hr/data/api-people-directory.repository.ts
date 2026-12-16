@@ -13,6 +13,7 @@ import {
   AdditionalDocument,
   DocumentInfo,
   DocumentKind,
+  ImportResult,
   PersonDetail,
   PersonEntry,
   PersonInput,
@@ -25,6 +26,7 @@ const PATHS: Record<DirectoryKind, string> = {
   designation: 'designations',
   employee: 'employees',
   article: 'articles',
+  cma: 'cma',
 };
 
 @Injectable()
@@ -86,6 +88,16 @@ export class ApiPeopleDirectoryRepository extends PeopleDirectoryRepository {
 
   createPerson(kind: PersonKind, input: PersonInput): Observable<PersonDetail> {
     return this.http.post<PersonDetail>(`${this.base}/${PATHS[kind]}`, input);
+  }
+
+  importPeople(kind: PersonKind, file: File): Observable<ImportResult> {
+    return this.http.post<ImportResult>(`${this.base}/${PATHS[kind]}/import`, file, {
+      headers: new HttpHeaders({ 'Content-Type': 'application/octet-stream' }),
+    });
+  }
+
+  importTemplate(kind: PersonKind): Observable<Blob> {
+    return this.http.get(`${this.base}/${PATHS[kind]}/import-template`, { responseType: 'blob' });
   }
 
   updatePerson(kind: PersonKind, id: string, input: PersonInput): Observable<PersonDetail> {

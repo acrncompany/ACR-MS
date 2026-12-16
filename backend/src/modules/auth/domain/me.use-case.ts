@@ -10,8 +10,10 @@ export interface MeResult {
   user: {
     id: string;
     name: string;
-    email: string;
-    employeeCode: string;
+    username: string;
+    email: string | null;
+    /** The linked People employee's code, when the login has one. */
+    employeeCode: string | null;
     mustChangePassword: boolean;
   };
   position: { id: string; code: string; name: string } | null;
@@ -25,7 +27,7 @@ export interface MeResult {
   tenant: {
     id: string;
     name: string;
-    slug: string;
+    firmCode: string;
     branding: Record<string, unknown>;
     defaultLocale: string;
   };
@@ -55,6 +57,7 @@ export class MeUseCase {
       user: {
         id: user.id,
         name: user.name,
+        username: user.username,
         email: user.email,
         employeeCode: user.employeeCode,
         mustChangePassword: user.mustChangePassword,
@@ -73,7 +76,7 @@ export class MeUseCase {
       tenant: {
         id: tenant.id,
         name: tenant.name,
-        slug: tenant.slug,
+        firmCode: tenant.firmCode,
         branding: tenant.branding,
         defaultLocale: tenant.defaultLocale,
       },

@@ -9,8 +9,8 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
-import { debounceTime, distinctUntilChanged, skip } from 'rxjs';
-import { ColDef } from 'ag-grid-community';
+import { distinctUntilChanged, skip } from 'rxjs';
+import { ColDef, RowClassParams } from 'ag-grid-community';
 import { FilterSearch } from '../filter-select/filter-search';
 import { KpiCard, KpiTone } from '../kpi-card/kpi-card';
 import { PageHeader } from '../page-header/page-header';
@@ -38,6 +38,8 @@ export interface SummaryItem {
 export class DataPage {
   readonly title = input('');
   readonly summary = input<SummaryItem[]>([]);
+  /** Show each summary card's label (small) under its count. */
+  readonly summaryLabels = input(false);
   readonly columns = input.required<ColDef[]>();
   readonly rows = input.required<unknown[]>();
   readonly searchPlaceholder = input('Search');
@@ -45,10 +47,12 @@ export class DataPage {
   readonly rowClick = output<unknown>();
   /** Rows open something on click: pointer cursor and a small zoom on hover. */
   readonly clickableRows = input(false);
+  /** Optional extra CSS class for a row (for example to highlight overdue rows). */
+  readonly getRowClass = input<(params: RowClassParams) => string | undefined>();
 
   /**
    * Server mode: `rows` is the current page from the server, `total` the number of matches. The
-   * search box (debounced) and the pager emit `queryChange`; the parent loads the data.
+   * search box (on Enter / search button) and the pager emit `queryChange`; the parent loads the data.
    */
   readonly serverSide = input(false);
   /** Show "There are no records yet." when the list is empty and not searched. */
@@ -68,7 +72,6 @@ export class DataPage {
     toObservable(this.search)
       .pipe(
         skip(1),
-        debounceTime(300),
         distinctUntilChanged(),
         takeUntilDestroyed(inject(DestroyRef)),
       )

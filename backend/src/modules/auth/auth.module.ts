@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { APP_GUARD, Reflector } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { ThrottlerModule } from '@nestjs/throttler';
@@ -16,13 +16,22 @@ import { PrismaSessionRepository } from './data/prisma-session.repository.js';
 import { ScryptPasswordHasher } from './data/scrypt-password-hasher.js';
 import {
   ChangePasswordUseCase,
+  ConfirmOwnPasswordUseCase,
   PrepareNewPasswordUseCase,
   RevokeUserSessionsUseCase,
   VerifyUserPasswordUseCase,
 } from './domain/password-use-cases.js';
+import {
+  AcceptOwnerInviteUseCase,
+  InspectOwnerInviteUseCase,
+} from './domain/accept-invite.use-case.js';
 import { AuthenticateRequestUseCase } from './domain/authenticate-request.use-case.js';
 import { LoginUseCase } from './domain/login.use-case.js';
-import { LogoutAllUseCase, LogoutUseCase } from './domain/logout.use-cases.js';
+import {
+  CookieSessionScope,
+  LogoutAllUseCase,
+  LogoutUseCase,
+} from './domain/logout.use-cases.js';
 import { MeUseCase } from './domain/me.use-case.js';
 import { PasswordHasher } from './domain/password-hasher.js';
 import { RefreshTokens } from './domain/refresh-tokens.js';
@@ -35,12 +44,15 @@ import {
   AppThrottlerGuard,
   CsrfGuard,
   JwtAuthGuard,
+  loginAccountTracker,
   PasswordChangeGuard,
 } from './presentation/guards.js';
+import { TenantFromTokenMiddleware } from './presentation/tenant-from-token.middleware.js';
 
 const reflector = new Reflector();
 const kindOf = (context: ExecutionContext): string | undefined =>
   reflector.get<string | undefined>(THROTTLE_KIND_KEY, context.getHandler());
+const isLoginKind = (kind: string | undefined) => kind === 'login' || kind === 'signIn';
 
 @Module({
   imports: [
@@ -52,11 +64,13 @@ const kindOf = (context: ExecutionContext): string | undefined =>
     JwtModule.registerAsync({
       inject: [AppConfig],
       useFactory: (config: AppConfig) => ({
+        // Tenant tokens only: the platform module signs its own with PLATFORM_JWT_SECRET.
         secret: config.get('JWT_SECRET'),
         signOptions: { expiresIn: config.jwtExpiresInSeconds, algorithm: 'HS256' },
       }),
     }),
-    // Login and refresh/logout have their own (tighter) limits; everything else the default.
+    // Per client IP: the default limit, and the auth routes' own limits instead of it. Sign-in
+    // also counts per account (Firm ID + email), so one office IP can stay generous.
     ThrottlerModule.forRootAsync({
       inject: [AppConfig],
       useFactory: (config: AppConfig) => {
@@ -73,7 +87,14 @@ const kindOf = (context: ExecutionContext): string | undefined =>
               name: 'login',
               ttl,
               limit: config.get('THROTTLE_LOGIN_LIMIT'),
-              skipIf: (context: ExecutionContext) => kindOf(context) !== 'login',
+              skipIf: (context: ExecutionContext) => !isLoginKind(kindOf(context)),
+            },
+            {
+              name: 'loginAccount',
+              ttl,
+              limit: config.get('THROTTLE_LOGIN_ACCOUNT_LIMIT'),
+              getTracker: loginAccountTracker,
+              skipIf: (context: ExecutionContext) => kindOf(context) !== 'signIn',
             },
             {
               name: 'refresh',
@@ -92,12 +113,16 @@ const kindOf = (context: ExecutionContext): string | undefined =>
     RefreshUseCase,
     LogoutUseCase,
     LogoutAllUseCase,
+    CookieSessionScope,
     MeUseCase,
     ChangePasswordUseCase,
+    ConfirmOwnPasswordUseCase,
     PrepareNewPasswordUseCase,
     RevokeUserSessionsUseCase,
     VerifyUserPasswordUseCase,
     AuthenticateRequestUseCase,
+    InspectOwnerInviteUseCase,
+    AcceptOwnerInviteUseCase,
     CsrfGuard,
     { provide: PasswordHasher, useClass: ScryptPasswordHasher },
     { provide: TokenIssuer, useClass: JwtTokenIssuer },
@@ -112,4 +137,8 @@ const kindOf = (context: ExecutionContext): string | undefined =>
   ],
   exports: [PrepareNewPasswordUseCase, RevokeUserSessionsUseCase, VerifyUserPasswordUseCase],
 })
-export class AuthModule {}
+export class AuthModule implements NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    consumer.apply(TenantFromTokenMiddleware).forRoutes('*path');
+  }
+}

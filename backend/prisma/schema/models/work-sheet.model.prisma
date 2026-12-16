@@ -1,0 +1,82 @@
+/// Work sheet (digitized "Work / Compliance Sheet"). `code` is the Work No. (WS-0001...),
+/// issued by issueCode(tx, 'worksheet'): permanent, never reused, never typed in. The stage and
+/// its transitions come from the workflow config (modules/worksheets/domain/workflow.config.ts);
+/// the server re-checks every transition, permission and the hierarchy visibility.
+/// Never deleted (no delete endpoint); history is append-only in `work_sheet_history`.
+/// Lists (contacts, documents, ...) and stamp snapshots are JSONB; money is Decimal columns.
+model WorkSheet {
+  id            String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId      String    @db.Uuid
+  /// The client's branch when the sheet was created (or its client changed).
+  branchId      String    @db.Uuid
+  code          String
+  stage         String
+  clientId      String    @db.Uuid
+  agentId       String?   @db.Uuid
+  receivedDate  DateTime? @db.Date
+  assignDate    DateTime? @db.Date
+  targetDate    DateTime? @db.Date
+  mobile        String    @default("")
+  others        String    @default("")
+  /// [{ name, phone, email }]
+  contacts      Json      @default("[]")
+  /// ["..."]
+  requirements  Json      @default("[]")
+  /// [{ ref, amount }] (amount as a decimal string)
+  pendingBills  Json      @default("[]")
+  /// [{ name, receivedOn }]
+  documents     Json      @default("[]")
+  /// [{ name, returnedOn }]
+  returned      Json      @default("[]")
+  assignedById  String?   @db.Uuid
+  assignedOpsId String?   @db.Uuid
+  assignedTlId  String?   @db.Uuid
+  assignedTmId  String?   @db.Uuid
+  /// Filing details (dates as YYYY-MM-DD strings).
+  filing        Json      @default("{}")
+  /// Tax section without the amount (see taxAmount).
+  tax           Json      @default("{}")
+  taxAmount     Decimal?  @db.Decimal(14, 2)
+  /// { finished, finalized, documented: { stamp, comments }, checklist, folderLocations }
+  completion    Json      @default("{}")
+  /// { decision, stamp, comments }
+  officeApproval Json     @default("{}")
+  /// Delivery & billing without the amounts (see invoiceAmount, receiptAmount).
+  delivery      Json      @default("{}")
+  invoiceAmount Decimal?  @db.Decimal(14, 2)
+  receiptAmount Decimal?  @db.Decimal(14, 2)
+  reworkCount   Int       @default(0)
+  closedAt      DateTime? @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+  /// The creator (Finance / Accounting at intake); part of the visibility rule.
+  createdBy     String    @db.Uuid
+  updatedAt     DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedBy     String?   @db.Uuid
+  deletedAt     DateTime? @db.Timestamptz(3)
+
+  tenant     Tenant  @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  branch     Branch  @relation(fields: [tenantId, branchId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  client     Client  @relation(fields: [tenantId, clientId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  agent      Agent?  @relation(fields: [tenantId, agentId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  creator    User    @relation("WorkSheetCreator", fields: [tenantId, createdBy], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  assignedBy User?   @relation("WorkSheetAssignedBy", fields: [tenantId, assignedById], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  assignedOps User?  @relation("WorkSheetOps", fields: [tenantId, assignedOpsId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  assignedTl User?   @relation("WorkSheetTl", fields: [tenantId, assignedTlId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  assignedTm User?   @relation("WorkSheetTm", fields: [tenantId, assignedTmId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  works      WorkSheetWork[]
+  history    WorkSheetHistory[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, code])
+  @@index([tenantId])
+  @@index([tenantId, branchId])
+  @@index([tenantId, clientId])
+  @@index([tenantId, agentId])
+  @@index([tenantId, stage])
+  @@index([tenantId, createdBy])
+  @@index([tenantId, assignedById])
+  @@index([tenantId, assignedOpsId])
+  @@index([tenantId, assignedTlId])
+  @@index([tenantId, assignedTmId])
+  @@map("work_sheets")
+}

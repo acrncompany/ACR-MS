@@ -1,3 +1,4 @@
+import { FormActions } from '../../../shared/components/form-actions/form-actions';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -20,12 +21,14 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDatepickerModule } from '@angular/material/datepicker';
-import { MatFormFieldModule } from '@angular/material/form-field';
+import { DateMask } from '../../../shared/utils/date-mask.directive';
+import { MAT_FORM_FIELD_DEFAULT_OPTIONS, MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatRadioModule } from '@angular/material/radio';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { toApiError } from '../../../core/http/api-error';
 import { PageHeader } from '../../../shared/components/page-header/page-header';
 import { dateToIso, isoToDate, provideDayFirstDatepicker } from '../../../shared/utils/date-picker';
@@ -33,14 +36,14 @@ import {
   Client,
   ClientInput,
   ClientReferenceData,
+  ClientType,
   Director,
-  TeamOption,
 } from '../domain/client.models';
 import { ClientRepository } from '../domain/client.repository';
+import { ClientTypeIcon } from './client-type-icon';
 
 const PAN = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
 const GSTIN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
-const DIN = /^[0-9]{8}$/;
 const PHONE = /^[0-9+\-\s]{8,15}$/;
 /** CIN (21 characters), LLPIN (AAA-1234) or ICAI Firm Registration Number (6 digits, a letter). */
 const CIN_FRN = /^([LU][0-9]{5}[A-Z]{2}[0-9]{4}[A-Z]{3}[0-9]{6}|[A-Z]{3}-[0-9]{4}|[0-9]{6}[A-Z]?)$/;
@@ -58,10 +61,9 @@ function directorGroup(fb: NonNullableFormBuilder, d?: Director) {
   return fb.group({
     id: [d?.id ?? `d-${++rowSeed}-${Date.now().toString(36)}`],
     name: [d?.name ?? '', [Validators.required, Validators.pattern(/\S/)]],
-    din: [d?.din ?? '', Validators.pattern(DIN)],
-    phone: [d?.phone ?? '', Validators.pattern(PHONE)],
+    designation: [d?.designation ?? ''],
+    mobile: [d?.mobile ?? '', Validators.pattern(PHONE)],
     email: [d?.email ?? '', Validators.email],
-    kycStatus: [d?.kycStatus ?? ('pending' as Director['kycStatus'])],
   });
 }
 
@@ -69,21 +71,29 @@ function directorGroup(fb: NonNullableFormBuilder, d?: Director) {
 @Component({
   selector: 'app-client-form-page',
   imports: [
+    FormActions,
+    ClientTypeIcon,
     ReactiveFormsModule,
     MatButtonModule,
     MatCardModule,
     MatCheckboxModule,
     MatDatepickerModule,
+    DateMask,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
+    MatRadioModule,
     MatSelectModule,
     PageHeader,
-    RouterLink,
   ],
-  providers: [provideDayFirstDatepicker()],
+  providers: [
+    provideDayFirstDatepicker(),
+    // No reserved space under each field for hints and errors: tighter rows.
+    { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: { subscriptSizing: 'dynamic' } },
+  ],
   templateUrl: './client-form-page.html',
   styleUrl: './client-form-page.scss',
+  host: { class: 'form-page' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ClientFormPage {
@@ -98,27 +108,15 @@ export class ClientFormPage {
   protected readonly reference = signal<ClientReferenceData>({
     organisationTypes: [],
     laws: [],
-    kycStatuses: [],
   });
-  private readonly activeTeam = signal<TeamOption[]>([]);
+  /** Chosen before the form; fixed once the client exists. */
+  protected readonly clientType = signal<ClientType>('corporate');
   protected readonly existing = signal<Client | null>(null);
-  protected readonly nextCode = signal<string | null>(null);
   protected readonly saving = signal(false);
   protected readonly loadError = signal<string | null>(null);
   /** Problems the SERVER found (it validates everything again), shown above the form. */
   protected readonly serverProblems = signal<string[]>([]);
   protected readonly selectedLaws = signal<string[]>([]);
-
-  /** Active staff plus anyone already on the team (so a deactivated member stays visible). */
-  protected readonly teamOptions = computed<TeamOption[]>(() => {
-    const options = new Map(this.activeTeam().map((o) => [o.id, o]));
-    const client = this.existing();
-    client?.teamIds.forEach((id, i) => {
-      if (!options.has(id)) options.set(id, { id, name: `${client.team[i]} (inactive)` });
-    });
-    return [...options.values()];
-  });
-
   protected readonly form = this.fb.group(
     {
       name: ['', [Validators.required, Validators.pattern(/\S/)]],
@@ -128,11 +126,18 @@ export class ClientFormPage {
       pan: ['', [Validators.required, Validators.pattern(PAN)]],
       gstin: ['', Validators.pattern(GSTIN)],
       email: ['', Validators.email],
-      phone: ['', Validators.pattern(PHONE)],
-      address: ['', Validators.required],
-      city: [''],
-      previousAuditor: [''],
-      teamIds: this.fb.control<string[]>([]),
+      phone: ['', [Validators.required, Validators.pattern(PHONE)]],
+      city: ['', Validators.required],
+      district: ['', Validators.required],
+      pinCode: this.fb.control<number | null>(null, [
+        Validators.required,
+        Validators.min(1000),
+        Validators.max(999999999),
+      ]),
+      state: ['', Validators.required],
+      country: ['', Validators.required],
+      landmark: [''],
+      dateOfBirth: this.fb.control<Date | null>(null),
       directors: this.fb.array<ReturnType<typeof directorGroup>>([]),
     },
     { validators: gstinMatchesPan },
@@ -143,7 +148,7 @@ export class ClientFormPage {
   }
 
   protected readonly title = computed(() =>
-    this.existing() ? `Edit ${this.existing()?.name}` : 'New client',
+    this.existing() ? `Edit ${this.existing()?.name}` : 'New Client',
   );
   protected readonly badge = computed(() => this.existing()?.clientCode ?? '');
   protected readonly backLink = computed(() =>
@@ -152,7 +157,6 @@ export class ClientFormPage {
 
   constructor() {
     this.repo.referenceData().subscribe((r) => this.reference.set(r));
-    this.repo.teamOptions().subscribe((t) => this.activeTeam.set(t));
     effect(() => {
       const id = this.id();
       untracked(() => {
@@ -160,14 +164,31 @@ export class ClientFormPage {
           this.load(id);
           return;
         }
-        this.addDirector();
-        // Preview only: the server issues the real code when the client is saved.
-        this.repo.nextCode().subscribe({
-          next: (code) => this.nextCode.set(code),
-          error: () => undefined,
-        });
+        // No code preview: the server issues the code when the client is saved.
+        this.setType(this.clientType());
       });
     });
+  }
+
+  /** Individual or corporate: corporate-only fields are required/validated only when shown. */
+  protected setType(type: ClientType): void {
+    this.clientType.set(type);
+    const org = this.form.controls.organisationType;
+    if (type === 'corporate') {
+      org.setValidators(Validators.required);
+      // A new corporate client starts with one contact row.
+      if (!this.existing() && !this.directors.length) this.addDirector();
+    } else {
+      org.clearValidators();
+      this.form.patchValue({
+        organisationType: '',
+        cinFrn: '',
+        incorporationDate: null,
+        gstin: '',
+      });
+      this.directors.clear();
+    }
+    org.updateValueAndValidity();
   }
 
   protected addDirector(director?: Director): void {
@@ -187,6 +208,7 @@ export class ClientFormPage {
 
   private fill(client: Client): void {
     this.existing.set(client);
+    this.setType(client.clientType);
     this.directors.clear();
     client.directors.forEach((d) => this.addDirector(d));
     this.selectedLaws.set([...client.lawKeys]);
@@ -199,10 +221,13 @@ export class ClientFormPage {
       gstin: client.gstin,
       email: client.email,
       phone: client.phone,
-      address: client.address,
       city: client.city,
-      previousAuditor: client.previousAuditor,
-      teamIds: client.teamIds,
+      district: client.district,
+      pinCode: client.pinCode,
+      state: client.state,
+      country: client.country,
+      landmark: client.landmark,
+      dateOfBirth: isoToDate(client.dateOfBirth),
     });
   }
 
@@ -216,34 +241,43 @@ export class ClientFormPage {
     );
   }
 
+  private finish(client: Client, message: string): void {
+    this.snackBar.open(message, 'OK', { duration: 5000 });
+    void this.router.navigate(['/masters/clients', client.id]);
+  }
+
   protected save(): void {
     this.form.markAllAsTouched();
     if (this.form.invalid || this.saving()) return;
     const v = this.form.getRawValue();
+    const corporate = this.clientType() === 'corporate';
     const input: ClientInput = {
+      clientType: this.clientType(),
       name: v.name.trim(),
-      organisationType: v.organisationType,
-      cinFrn: v.cinFrn.trim().toUpperCase(),
-      incorporationDate: dateToIso(v.incorporationDate),
+      dateOfBirth: corporate ? '' : dateToIso(v.dateOfBirth),
+      organisationType: corporate ? v.organisationType : '',
+      cinFrn: corporate ? v.cinFrn.trim().toUpperCase() : '',
+      incorporationDate: corporate ? dateToIso(v.incorporationDate) : '',
       pan: v.pan.trim().toUpperCase(),
-      gstin: v.gstin.trim().toUpperCase(),
+      gstin: corporate ? v.gstin.trim().toUpperCase() : '',
       email: v.email.trim(),
       phone: v.phone.trim(),
-      address: v.address.trim(),
       city: v.city.trim(),
-      previousAuditor: v.previousAuditor.trim(),
+      district: v.district.trim(),
+      pinCode: v.pinCode,
+      state: v.state.trim(),
+      country: v.country.trim(),
+      landmark: v.landmark.trim(),
       services: this.existing()?.services ?? [],
-      teamIds: v.teamIds,
       lawKeys: this.reference()
         .laws.map((l) => l.key)
         .filter((k) => this.selectedLaws().includes(k)),
-      directors: v.directors.map((d) => ({
+      directors: (corporate ? v.directors : []).map((d) => ({
         id: d.id,
         name: d.name.trim(),
-        din: d.din.trim(),
-        phone: d.phone.trim(),
+        designation: d.designation.trim(),
+        mobile: d.mobile.trim(),
         email: d.email.trim(),
-        kycStatus: d.kycStatus,
       })),
     };
     this.saving.set(true);
@@ -251,10 +285,11 @@ export class ClientFormPage {
     const request = id ? this.repo.update(id, input) : this.repo.create(input);
     request.subscribe({
       next: (client) => {
-        this.snackBar.open(id ? 'Client saved' : `Client ${client.clientCode} created`, 'OK', {
-          duration: 3000,
-        });
-        void this.router.navigate(['/masters/clients', client.id]);
+        if (id) {
+          this.finish(client, 'Client saved');
+          return;
+        }
+        this.finish(client, `Client ${client.clientCode} created`);
       },
       error: (e: unknown) => {
         this.saving.set(false);

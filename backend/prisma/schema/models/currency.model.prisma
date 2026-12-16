@@ -10,6 +10,7 @@ model Currency {
 
   countries Country[]
   companies Company[]
+  tenants   Tenant[]
 
   @@map("currencies")
 }

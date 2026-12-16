@@ -2,6 +2,8 @@ import { WorkAuditSpec, WorkPage, WorkQuery, WorkRecord } from './work.records.j
 
 export abstract class WorksRepository {
   abstract list(query: WorkQuery): Promise<WorkPage>;
+  /** Id, code and name of every work, for dropdowns (work sheet "Nature of work"). */
+  abstract options(): Promise<WorkRecord[]>;
   /** Preview of the code the next create will get (reserves nothing). */
   abstract peekNextCode(): Promise<string>;
   /**

@@ -1,7 +1,10 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { DialogActions } from '../../../shared/components/dialog-actions/dialog-actions';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDatepickerModule } from '@angular/material/datepicker';
+import { DateMask } from '../../../shared/utils/date-mask.directive';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -13,13 +16,13 @@ import { dateToIso, isoToDate, provideDayFirstDatepicker } from '../../../shared
 import {
   AssignableStaff,
   Department,
+  LinkableEmployee,
   NewStaffInput,
   Position,
   Role,
   StaffMember,
 } from '../domain/admin.models';
 import { DepartmentInput, PositionInput } from '../domain/organization.repository';
-import { StaffRepository } from '../domain/staff.repository';
 
 export { ConfirmDialog };
 export type { ConfirmDialogData } from '../../../shared/components/confirm-dialog/confirm-dialog';
@@ -27,6 +30,8 @@ export type { ConfirmDialogData } from '../../../shared/components/confirm-dialo
 /** Capital letters in groups joined by "_" or "-"; no digits, so a code never carries a level. */
 const CODE = /^[A-Z]+([_-][A-Z]+)*$/;
 const PHONE = /^[0-9+\-\s]{8,15}$/;
+/** Same rule as the server (stored lower case): letters, digits, . _ - @, 3 to 64. */
+const USERNAME = /^\s*[A-Za-z0-9._@-]{3,64}\s*$/;
 
 /** The CEO's short designation labels. Display only; never used for the hierarchy. */
 const DESIGNATIONS = [
@@ -59,6 +64,7 @@ export interface DepartmentDialogResult {
 @Component({
   selector: 'app-department-dialog',
   imports: [
+    DialogActions,
     ReactiveFormsModule,
     MatButtonModule,
     MatDialogModule,
@@ -91,19 +97,8 @@ export interface DepartmentDialogResult {
           }
         </mat-form-field>
       </mat-dialog-content>
-      <mat-dialog-actions align="end">
-        <button mat-button type="button" mat-dialog-close>Cancel</button>
-        <button mat-flat-button type="submit" [disabled]="form.invalid">Save</button>
-      </mat-dialog-actions>
+      <app-dialog-actions [disabled]="form.invalid" />
     </form>
-  `,
-  styles: `
-    .fields {
-      display: flex;
-      flex-direction: column;
-      gap: 0.25rem;
-      width: min(28rem, 90vw);
-    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -153,6 +148,7 @@ export interface PositionDialogResult {
 @Component({
   selector: 'app-position-dialog',
   imports: [
+    DialogActions,
     ReactiveFormsModule,
     MatButtonModule,
     MatDialogModule,
@@ -221,19 +217,8 @@ export interface PositionDialogResult {
           </mat-select>
         </mat-form-field>
       </mat-dialog-content>
-      <mat-dialog-actions align="end">
-        <button mat-button type="button" mat-dialog-close>Cancel</button>
-        <button mat-flat-button type="submit" [disabled]="form.invalid">Save</button>
-      </mat-dialog-actions>
+      <app-dialog-actions [disabled]="form.invalid" />
     </form>
-  `,
-  styles: `
-    .fields {
-      display: flex;
-      flex-direction: column;
-      gap: 0.25rem;
-      width: min(30rem, 90vw);
-    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -287,6 +272,8 @@ export interface UserDialogData {
   positions: Position[];
   /** Active people for the manager dropdown (the current manager stays listed). */
   managers: AssignableStaff[];
+  /** People employees a NEW login may be linked to (empty without hr.view). */
+  employees: LinkableEmployee[];
   user?: StaffMember;
   /** The signed-in user may change position and manager (Board/GM with the move permission). */
   canMove: boolean;
@@ -294,6 +281,8 @@ export interface UserDialogData {
 
 export interface UserDialogResult {
   input: Omit<NewStaffInput, 'password' | 'generateTemporaryPassword'>;
+  /** Editing only: the new username when it was changed (its own audited endpoint). */
+  username?: string;
   /** Only when creating. */
   password?: string;
   generateTemporaryPassword?: boolean;
@@ -302,9 +291,11 @@ export interface UserDialogResult {
 @Component({
   selector: 'app-user-dialog',
   imports: [
+    DialogActions,
     ReactiveFormsModule,
     MatButtonModule,
     MatDatepickerModule,
+    DateMask,
     MatDialogModule,
     MatFormFieldModule,
     MatInputModule,
@@ -316,14 +307,49 @@ export interface UserDialogResult {
     <h2 mat-dialog-title>
       {{ data.title }}
       @if (data.user) {
-        <span class="code">{{ data.user.employeeCode }}</span>
+        <span class="code">{{ data.user.username }}</span>
       }
     </h2>
     <form [formGroup]="form" (ngSubmit)="save()">
       <mat-dialog-content class="fields">
+        @if (data.user) {
+          <mat-form-field appearance="outline">
+            <mat-label>Employee</mat-label>
+            <input matInput [value]="data.user.employeeCode ?? 'Not linked'" disabled />
+          </mat-form-field>
+        } @else if (data.employees.length) {
+          <mat-form-field appearance="outline">
+            <mat-label>Employee (optional)</mat-label>
+            <mat-select formControlName="employeeId">
+              <mat-option [value]="null">Not linked</mat-option>
+              @for (e of data.employees; track e.id) {
+                <mat-option [value]="e.id">{{ e.name }} ({{ e.code }})</mat-option>
+              }
+            </mat-select>
+            <mat-hint>One login per employee</mat-hint>
+          </mat-form-field>
+        }
         <mat-form-field appearance="outline">
-          <mat-label>Code</mat-label>
-          <input matInput [value]="data.user?.employeeCode ?? nextCode() ?? '...'" disabled />
+          <mat-label>Username</mat-label>
+          <input
+            matInput
+            formControlName="username"
+            autocomplete="off"
+            autocapitalize="none"
+            spellcheck="false"
+            [placeholder]="defaultUsername() ?? ''"
+          />
+          @if (form.controls.username.invalid) {
+            <mat-error>{{
+              form.controls.username.hasError('required')
+                ? 'Required when no employee is linked'
+                : '3 to 64 letters, digits, ".", "_", "-" or "@"'
+            }}</mat-error>
+          } @else if (defaultUsername(); as fallback) {
+            <mat-hint>Leave empty to use {{ fallback }}</mat-hint>
+          } @else {
+            <mat-hint>Used to sign in, with the Firm ID</mat-hint>
+          }
         </mat-form-field>
         <mat-form-field appearance="outline">
           <mat-label>Full name</mat-label>
@@ -333,7 +359,7 @@ export interface UserDialogResult {
           }
         </mat-form-field>
         <mat-form-field appearance="outline">
-          <mat-label>Email</mat-label>
+          <mat-label>Email (optional)</mat-label>
           <input matInput type="email" formControlName="email" />
           @if (form.controls.email.invalid) {
             <mat-error>Enter a valid email address</mat-error>
@@ -389,7 +415,7 @@ export interface UserDialogResult {
             <mat-select formControlName="managerId">
               <mat-option [value]="null">Nobody</mat-option>
               @for (u of managers; track u.id) {
-                <mat-option [value]="u.id">{{ u.name }} ({{ u.employeeCode }})</mat-option>
+                <mat-option [value]="u.id">{{ u.name }} ({{ u.username }})</mat-option>
               }
             </mat-select>
           </mat-form-field>
@@ -420,29 +446,10 @@ export interface UserDialogResult {
           <p class="hint">The person must choose their own password at first sign-in.</p>
         }
       </mat-dialog-content>
-      <mat-dialog-actions align="end">
-        <button mat-button type="button" mat-dialog-close>Cancel</button>
-        <button mat-flat-button type="submit" [disabled]="form.invalid">Save</button>
-      </mat-dialog-actions>
+      <app-dialog-actions [disabled]="form.invalid" />
     </form>
   `,
   styles: `
-    .fields {
-      display: flex;
-      flex-direction: column;
-      gap: 0.25rem;
-      width: min(34rem, 90vw);
-    }
-    .pair {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 0.75rem;
-    }
-    @media (max-width: 600px) {
-      .pair {
-        grid-template-columns: 1fr;
-      }
-    }
     .pw {
       margin-top: 0.5rem;
     }
@@ -469,12 +476,13 @@ export class UserDialog {
   protected readonly today = new Date();
   protected readonly label = positionLabel;
   protected readonly generate = signal(true);
-  protected readonly nextCode = signal<string | null>(null);
   protected readonly managers = this.data.managers.filter((u) => u.id !== this.data.user?.id);
 
   protected readonly form = inject(FormBuilder).nonNullable.group({
     name: [this.data.user?.name ?? '', [Validators.required, Validators.pattern(/\S/)]],
-    email: [this.data.user?.email ?? '', [Validators.required, Validators.email]],
+    username: [this.data.user?.username ?? '', Validators.pattern(USERNAME)],
+    employeeId: new FormControl<string | null>(null),
+    email: [this.data.user?.email ?? '', Validators.email],
     phone: [this.data.user?.phone ?? '', Validators.pattern(PHONE)],
     address: [this.data.user?.address ?? ''],
     dateOfBirth: new FormControl<Date | null>(isoToDate(this.data.user?.dateOfBirth)),
@@ -498,13 +506,25 @@ export class UserDialog {
     this.form.controls.managerId.setValue(manager?.id ?? null);
   }
 
+  /** The default username when an employee is linked and nothing is typed (server rule). */
+  private readonly employeeId = toSignal(this.form.controls.employeeId.valueChanges, {
+    initialValue: null,
+  });
+  protected readonly defaultUsername = computed(() => {
+    const employee = this.data.employees.find((e) => e.id === this.employeeId());
+    return employee ? employee.code.toLowerCase() : null;
+  });
+
   constructor() {
-    // Preview only: the server issues the real employee code when the person is saved.
-    if (!this.data.user) {
-      inject(StaffRepository)
-        .nextCode()
-        .subscribe({ next: (code) => this.nextCode.set(code), error: () => undefined });
-    }
+    // A username is required unless a linked employee gives the default (editing: always).
+    this.form.controls.username.addValidators((c) =>
+      String(c.value).trim() || (!this.data.user && this.form.controls.employeeId.value)
+        ? null
+        : { required: true },
+    );
+    this.form.controls.employeeId.valueChanges.subscribe(() =>
+      this.form.controls.username.updateValueAndValidity(),
+    );
     // Position and manager only change through the Board; the server enforces it too.
     if (this.data.user && !this.data.canMove) this.form.controls.positionId.disable();
     // Date of birth must be in the past; joining cannot be before birth.
@@ -528,10 +548,17 @@ export class UserDialog {
     this.form.controls.password.updateValueAndValidity();
     if (this.form.invalid) return;
     const value = this.form.getRawValue();
+    const username = value.username.trim().toLowerCase();
+    const changedUsername =
+      this.data.user && username !== this.data.user.username ? { username } : {};
     this.ref.close({
+      ...changedUsername,
       input: {
+        ...(this.data.user
+          ? {}
+          : { username: username || null, employeeId: value.employeeId }),
         name: value.name.trim(),
-        email: value.email.trim(),
+        email: value.email.trim() || null,
         phone: value.phone.trim() || null,
         address: value.address.trim() || null,
         dateOfBirth: dateToIso(value.dateOfBirth) || null,
@@ -552,9 +579,11 @@ export class UserDialog {
 
 export interface TemporaryPasswordDialogData {
   name: string;
-  employeeCode: string;
-  email: string;
+  /** The sign-in name the password belongs to. */
+  username: string;
   password: string;
+  /** 'reset' when an admin issued a new one for an existing person (default: just created). */
+  reason?: 'created' | 'reset';
 }
 
 /** Shows a generated temporary password ONCE. It is not stored anywhere and cannot be shown again. */
@@ -565,9 +594,10 @@ export interface TemporaryPasswordDialogData {
     <h2 mat-dialog-title>Temporary password</h2>
     <mat-dialog-content>
       <p>
-        {{ data.name }} ({{ data.employeeCode }}) was created. Give them this temporary password for
-        <strong>{{ data.email }}</strong
-        >. They must choose their own at first sign-in.
+        {{ data.name }}
+        {{ data.reason === 'reset' ? 'has a new password.' : 'was created.' }} Give them this
+        temporary password for username <strong>{{ data.username }}</strong
+        >. They must choose their own at next sign-in.
       </p>
       <p class="secret" aria-live="polite">
         <code>{{ data.password }}</code>

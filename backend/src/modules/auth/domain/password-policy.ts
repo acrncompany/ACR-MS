@@ -11,7 +11,8 @@ export class WeakPasswordError extends AppError {
 }
 
 export interface PasswordSubject {
-  email?: string;
+  username?: string | null;
+  email?: string | null;
   name?: string;
 }
 
@@ -41,6 +42,10 @@ export function passwordProblems(password: string, subject: PasswordSubject = {}
     if (lower === email || (local.length >= 4 && lower.includes(local))) {
       problems.push('it must not contain your email');
     }
+  }
+  const username = subject.username?.trim().toLowerCase();
+  if (username && username.length >= 4 && lower.includes(username)) {
+    problems.push('it must not contain your username');
   }
   for (const part of (subject.name ?? '').toLowerCase().split(/\s+/)) {
     if (part.length >= 4 && lower.includes(part)) {

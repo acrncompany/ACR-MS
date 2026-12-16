@@ -1,0 +1,26 @@
+/// One-time link for a tenant owner to set their password. Only the SHA-256 HASH of the token is
+/// stored. Valid until expiresAt, used once (usedAt); a resend revokes the previous invite
+/// (revokedAt). Tenant-owned: RLS + tenant_isolation policy.
+model TenantInvite {
+  id        String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId  String    @db.Uuid
+  userId    String    @db.Uuid
+  /// The owner's contact email when one was given (lowercase, CHECK). Never used to sign in.
+  email     String?
+  tokenHash String    @unique
+  expiresAt DateTime  @db.Timestamptz(3)
+  usedAt    DateTime? @db.Timestamptz(3)
+  revokedAt DateTime? @db.Timestamptz(3)
+  /// Platform user who issued it (platform_users is global, so no tenant FK).
+  createdBy String?   @db.Uuid
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  user   User   @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@index([tenantId])
+  @@index([tenantId, userId])
+  @@map("tenant_invites")
+}

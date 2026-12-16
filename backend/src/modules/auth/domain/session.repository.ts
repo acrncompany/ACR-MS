@@ -1,3 +1,5 @@
+import type { TenantTransaction } from '../../../core/database/prisma.service.js';
+
 export interface SessionEntity {
   id: string;
   tenantId: string;
@@ -53,4 +55,11 @@ export abstract class SessionRepository {
   ): Promise<number>;
   /** Revokes all live sessions of a user. Returns how many were revoked. */
   abstract revokeAllForUser(userId: string, reason: string, now: Date): Promise<number>;
+  /** The same, inside the caller's transaction (so it commits or rolls back with the change). */
+  abstract revokeAllForUserIn(
+    tx: TenantTransaction,
+    userId: string,
+    reason: string,
+    now: Date,
+  ): Promise<number>;
 }

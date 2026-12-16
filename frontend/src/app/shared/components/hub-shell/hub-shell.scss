@@ -1,0 +1,65 @@
+:host {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+  margin-top: -0.25rem;
+}
+
+// Full-width band; the underline of the active tab sits right on the line (no gap).
+.bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  gap: 1rem;
+  padding: 0.35rem 0.5rem 0;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.tabs {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.item {
+  padding: 0.4rem 1rem;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  white-space: nowrap;
+  text-decoration: none;
+  color: var(--mat-sys-on-secondary-container);
+  font: var(--mat-sys-label-large);
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+
+.item:hover,
+.item.active {
+  background: var(--mat-sys-surface-container);
+  border-bottom-color: var(--mat-sys-primary);
+}
+
+.item:focus-visible {
+  outline: 2px solid var(--mat-sys-primary);
+  outline-offset: 1px;
+}
+
+.content {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+  // No top padding: a sticky page header (Cancel / Save) must sit flush under the tab bar line,
+  // or scrolled content shows through the gap. Pages space themselves.
+  padding-top: 0;
+  // The scrollbar always has its own lane (page width never jumps when a form gets taller) and
+  // sits a little away from the content.
+  padding-right: 0.5rem;
+  scrollbar-gutter: stable;
+  overflow-y: auto;
+}

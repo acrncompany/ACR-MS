@@ -1,10 +1,13 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
+import { TenantContext } from '../../../core/tenant/tenant-context.js';
 import { AppConfig } from '../../../core/config/app-config.js';
 import { UnauthorizedError } from '../../../core/errors/app-error.js';
 import { utcNow } from '../../../core/utils/clock.js';
 import { RecordAuditUseCase } from '../../audit/domain/record-audit.use-case.js';
 import { GetSessionPolicyUseCase } from '../../tenant/domain/get-tenant.use-cases.js';
-import { FindUserByEmailUseCase } from '../../user/domain/find-user-by-email.use-case.js';
+import { FindSignInTenantUseCase } from '../../tenant/domain/resolve-tenant.use-cases.js';
+import { FindUserByUsernameUseCase } from '../../user/domain/find-user-by-username.use-case.js';
+import { normalizeUsername } from '../../user/domain/username.js';
 import {
   RecordLoginFailureUseCase,
   RecordLoginSuccessUseCase,
@@ -16,32 +19,47 @@ import { SessionRepository } from './session.repository.js';
 import { TokenIssuer } from './token-issuer.js';
 
 export interface LoginInput {
-  email: string;
+  /** The Firm ID (firmCode, any case) typed on the sign-in form. */
+  firmCode: string;
+  /** The username (any case); never an email lookup. */
+  username: string;
   password: string;
   client: ClientContext;
 }
 
 export interface LoginResult extends AuthResult {
-  user: { id: string; name: string; email: string; mustChangePassword: boolean };
+  user: {
+    id: string;
+    name: string;
+    username: string;
+    email: string | null;
+    mustChangePassword: boolean;
+  };
 }
 
 const MINUTE_MS = 60_000;
 const DAY_MS = 86_400_000;
 
 /**
- * Runs inside a tenant context that the tenant module already resolved from the host, so the
- * user lookup is scoped to that tenant. Credentials never choose the tenant.
+ * ONE domain serves every firm: the Firm ID on the form picks the tenant (only an existing firm
+ * that is ACTIVE, or TRIAL before its end), then the user is looked up by username INSIDE that
+ * tenant's context (RLS), i.e. by (tenantId, username). A user of firm A typing firm B's ID finds
+ * nobody. Email is never used to sign in.
  *
- * Every failure (unknown email, wrong password, locked or disabled account) returns the same
- * "Invalid credentials" error. A password hash check always runs (against a decoy for unknown
- * emails), so response time does not reveal which emails exist or which accounts are locked.
+ * Every failure (unknown firm, blocked firm, unknown username, wrong password, locked or disabled
+ * account) returns the same "Invalid credentials" error, and a password hash check always runs
+ * (against a decoy when there is no real hash), so neither the message nor the response time
+ * reveals which firms or usernames exist or which accounts are locked.
  */
 @Injectable()
 export class LoginUseCase {
+  private readonly logger = new Logger(LoginUseCase.name);
   private decoyHash?: Promise<string>;
 
   constructor(
-    private readonly findUserByEmail: FindUserByEmailUseCase,
+    private readonly findTenant: FindSignInTenantUseCase,
+    private readonly tenantContext: TenantContext,
+    private readonly findUserByUsername: FindUserByUsernameUseCase,
     private readonly recordFailure: RecordLoginFailureUseCase,
     private readonly recordSuccess: RecordLoginSuccessUseCase,
     private readonly getPolicy: GetSessionPolicyUseCase,
@@ -54,19 +72,53 @@ export class LoginUseCase {
   ) {}
 
   async execute(input: LoginInput): Promise<LoginResult> {
-    const email = input.email.trim().toLowerCase();
-    const user = await this.findUserByEmail.execute(email);
-    const passwordMatches = await this.hasher.verify(
+    const tenant = await this.findTenant.execute(input.firmCode);
+    if (!tenant) {
+      // No tenant to audit in: log it (never the password) and fail like any other case.
+      await this.hasher.verify(input.password, await this.getDecoyHash());
+      this.logger.warn(
+        { firmCode: input.firmCode.slice(0, 64), ip: input.client.ip },
+        'Sign-in with an unknown Firm ID',
+      );
+      throw new UnauthorizedError();
+    }
+    return this.tenantContext.run(tenant.id, async () => {
+      if (!tenant.canSignIn) {
+        await this.hasher.verify(input.password, await this.getDecoyHash());
+        await this.audit.execute({
+          action: 'auth.login.failure',
+          entity: 'tenant',
+          entityId: tenant.id,
+          changes: {
+            reason: 'tenant_blocked',
+            username: normalizeUsername(input.username).slice(0, 64),
+          },
+          ip: input.client.ip,
+        });
+        throw new UnauthorizedError();
+      }
+      return this.signIn(input);
+    });
+  }
+
+  /** Runs in the tenant's context: the user lookup is (tenantId, username). */
+  private async signIn(input: LoginInput): Promise<LoginResult> {
+    const username = normalizeUsername(input.username);
+    const user = await this.findUserByUsername.execute(username);
+    // A hash check always runs (decoy for unknown usernames and for users without a password yet),
+    // so timing does not reveal which case failed. No password = never a match.
+    const verified = await this.hasher.verify(
       input.password,
-      user ? user.passwordHash : await this.getDecoyHash(),
+      user?.passwordHash ?? (await this.getDecoyHash()),
     );
+    const passwordMatches = verified && !!user?.passwordHash;
     const now = utcNow();
 
     if (!user) {
       await this.audit.execute({
         action: 'auth.login.failure',
         entity: 'user',
-        changes: { reason: 'unknown_email', email: email.slice(0, 254) },
+        changes: { reason: 'unknown_username', username: username.slice(0, 64) },
         ip: input.client.ip,
       });
       throw new UnauthorizedError();
@@ -144,6 +196,7 @@ export class LoginUseCase {
       user: {
         id: user.id,
         name: user.name,
+        username: user.username,
         email: user.email,
         mustChangePassword: user.mustChangePassword,
       },

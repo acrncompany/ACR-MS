@@ -3,10 +3,6 @@ import { ForbiddenError, NotFoundError, ValidationError } from '../../../core/er
 import type { Actor } from '../../access/domain/actor.js';
 import { ListCredentialFieldsUseCase } from '../../credentials/domain/credentials.use-cases.js';
 import {
-  FindActiveUserIdsUseCase,
-  ListActiveUsersUseCase,
-} from '../../user/domain/active-users.use-cases.js';
-import {
   ClientDetail,
   ClientPage,
   ClientQuery,
@@ -50,7 +46,11 @@ export class GetClientUseCase {
 
   async execute(actor: Actor, id: string): Promise<ClientDetail> {
     const client = await this.find(actor, id);
-    return { ...client, credentialsSet: await this.credentialFields.execute(id) };
+    const [credentialsSet, credentialValues] = await Promise.all([
+      this.credentialFields.execute(id),
+      this.credentialFields.values(id),
+    ]);
+    return { ...client, credentialsSet, credentialValues };
   }
 }
 
@@ -73,23 +73,9 @@ export class PeekClientCodeUseCase {
   }
 }
 
-/** Active staff who can be put on a client's team (names and codes only). */
-@Injectable()
-export class ListTeamOptionsUseCase {
-  constructor(private readonly users: ListActiveUsersUseCase) {}
-
-  async execute(): Promise<{ id: string; name: string; employeeCode: string }[]> {
-    const users = await this.users.execute();
-    return users.map((u) => ({ id: u.id, name: u.name, employeeCode: u.employeeCode }));
-  }
-}
-
 @Injectable()
 export class CreateClientUseCase {
-  constructor(
-    private readonly clients: ClientsRepository,
-    private readonly activeIds: FindActiveUserIdsUseCase,
-  ) {}
+  constructor(private readonly clients: ClientsRepository) {}
 
   async execute(actor: Actor, input: ClientWrite & { branchId?: string }): Promise<ClientRecord> {
     const { branchId: requested, ...write } = input;
@@ -100,7 +86,6 @@ export class CreateClientUseCase {
     if (!actor.allBranches && !actor.branchIds.includes(branchId)) {
       throw new ForbiddenError('You cannot create clients in this branch');
     }
-    await ensureActiveTeam(this.activeIds, write.teamIds);
     return this.clients.create(write, branchId, {
       action: 'client.create',
       userId: actor.userId,
@@ -111,17 +96,17 @@ export class CreateClientUseCase {
 
 @Injectable()
 export class UpdateClientUseCase {
-  constructor(
-    private readonly clients: ClientsRepository,
-    private readonly activeIds: FindActiveUserIdsUseCase,
-  ) {}
+  constructor(private readonly clients: ClientsRepository) {}
 
   async execute(actor: Actor, id: string, input: ClientWrite): Promise<ClientRecord> {
     const current = await this.clients.findById(id, branchScope(actor));
     if (!current) throw new NotFoundError('Client not found');
-    // Team members who were already on the client stay even if now deactivated; new ones must be active.
-    const added = input.teamIds.filter((t) => !current.teamIds.includes(t));
-    await ensureActiveTeam(this.activeIds, added);
+    if (current.clientType !== input.clientType) {
+      throw new ValidationError(
+        'The client type cannot be changed after the client is created',
+        'CLIENT_TYPE_LOCKED',
+      );
+    }
     const before = summary(toWrite(current));
     const after = summary(input);
     const changed = Object.keys(after).filter(
@@ -157,6 +142,16 @@ export class SetClientActiveUseCase {
 }
 
 /** Part of the "has history" check before a person may be deleted. */
+/** The branch a client belongs to (work sheets take it over); null for an unknown client. */
+@Injectable()
+export class FindClientBranchUseCase {
+  constructor(private readonly clients: ClientsRepository) {}
+
+  execute(clientId: string): Promise<string | null> {
+    return this.clients.branchOf(clientId);
+  }
+}
+
 @Injectable()
 export class CountUserClientFootprintUseCase {
   constructor(private readonly clients: ClientsRepository) {}
@@ -166,60 +161,63 @@ export class CountUserClientFootprintUseCase {
   }
 }
 
-async function ensureActiveTeam(activeIds: FindActiveUserIdsUseCase, ids: string[]): Promise<void> {
-  if (!ids.length) return;
-  const found = new Set(await activeIds.execute(ids));
-  const missing = ids.filter((id) => !found.has(id));
-  if (missing.length) {
-    throw new ValidationError(
-      'Team members must be active staff of this company',
-      'UNKNOWN_REFERENCE',
-    );
-  }
-}
-
 function toWrite(c: ClientRecord): ClientWrite {
-  return {
+  const base = {
     name: c.name,
-    address: c.address,
     city: c.city,
+    district: c.district,
+    pinCode: c.pinCode,
+    state: c.state,
+    country: c.country,
+    landmark: c.landmark,
     email: c.email,
     phone: c.phone,
-    organisationType: c.organisationType,
+    pan: c.pan,
+    lawKeys: c.lawKeys,
+  };
+  if (c.clientType === 'individual') {
+    return { ...base, clientType: 'individual', dateOfBirth: c.dateOfBirth };
+  }
+  return {
+    ...base,
+    clientType: 'corporate',
+    organisationType: c.organisationType ?? '',
     cinFrn: c.cinFrn,
     incorporationDate: c.incorporationDate,
-    pan: c.pan,
     gstin: c.gstin,
-    previousAuditor: c.previousAuditor,
     directors: c.directors.map((d) => ({
       name: d.name,
-      din: d.din,
-      phone: d.phone,
+      designation: d.designation,
+      mobile: d.mobile,
       email: d.email,
-      kycStatus: d.kycStatus,
     })),
-    lawKeys: c.lawKeys,
-    teamIds: c.teamIds,
   };
 }
 
 /** Everything about a client is non-secret (credentials live in their own table and audit). */
 function summary(w: ClientWrite): Record<string, unknown> {
-  return {
+  const base = {
+    clientType: w.clientType,
     name: w.name,
-    address: w.address,
     city: w.city,
+    district: w.district,
+    pinCode: w.pinCode,
+    state: w.state,
+    country: w.country,
+    landmark: w.landmark,
     email: w.email,
     phone: w.phone,
+    pan: w.pan,
+    lawKeys: [...w.lawKeys].sort(),
+  };
+  if (w.clientType === 'individual') return { ...base, dateOfBirth: w.dateOfBirth };
+  return {
+    ...base,
     organisationType: w.organisationType,
     cinFrn: w.cinFrn,
     incorporationDate: w.incorporationDate,
-    pan: w.pan,
     gstin: w.gstin,
-    previousAuditor: w.previousAuditor,
-    directors: w.directors.map((d) => ({ name: d.name, din: d.din, kycStatus: d.kycStatus })),
-    lawKeys: [...w.lawKeys].sort(),
-    teamIds: [...w.teamIds].sort(),
+    directors: w.directors.map((d) => ({ name: d.name, designation: d.designation })),
   };
 }
 

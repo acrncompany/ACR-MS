@@ -15,7 +15,7 @@ export type WorksheetAction =
   | 'retarget';
 
 /** Extra per-module actions beyond the four standard ones (see the backend catalogue). */
-export type ExtraAction = 'deactivate' | 'reveal_credentials';
+export type ExtraAction = 'deactivate' | 'reveal_credentials' | 'reset_password';
 
 export type Action = StandardAction | WorksheetAction | ExtraAction;
 
@@ -33,6 +33,12 @@ export const MODULE_EXTRA_ACTIONS: readonly ModuleExtraActionDef[] = [
     action: 'deactivate',
     label: 'Deactivate staff',
     hint: 'Deactivate or reactivate a staff member',
+  },
+  {
+    module: 'users',
+    action: 'reset_password',
+    label: 'Reset staff passwords',
+    hint: 'Issue a new temporary password to a staff member (audited)',
   },
   {
     module: 'clients',

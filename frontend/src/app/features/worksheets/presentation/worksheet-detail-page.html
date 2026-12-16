@@ -1,9 +1,11 @@
 @if (sheet(); as s) {
   @let r = row();
   <app-page-header [title]="s.workNo" [badge]="r?.clientCode ?? ''">
-    <a mat-stroked-button routerLink="/worksheets/list">
-      <mat-icon>arrow_back</mat-icon> All sheets
-    </a>
+    @if (!editable().size) {
+      <a class="back-btn" mat-stroked-button routerLink="/worksheets/list">
+        <mat-icon>arrow_back</mat-icon> All sheets
+      </a>
+    }
     <a mat-stroked-button [routerLink]="['/print/worksheets', s.id]" target="_blank">
       <mat-icon>print</mat-icon> Print
     </a>
@@ -16,6 +18,9 @@
       <button mat-stroked-button type="button" (click)="retarget()">
         <mat-icon>event</mat-icon> Re-target
       </button>
+    }
+    @if (editable().size) {
+      <app-form-actions cancelLink="/worksheets/list" formId="worksheet-form" [saving]="busy()" />
     }
   </app-page-header>
 
@@ -40,7 +45,9 @@
   <mat-card appearance="outlined" class="actionbar">
     <div class="actionbar__info">
       <h2>
-        {{ stage()?.label }}
+        @if (stage()?.actor !== 'any') {
+          {{ stage()?.label }}
+        }
         @if (r?.overdue) {
           <span class="status status--bad">Overdue</span>
         }
@@ -51,17 +58,14 @@
           <span class="status status--ok">Closed</span>
         }
       </h2>
-      <p>{{ stage()?.description }}</p>
+      @if (stage()?.actor !== 'any') {
+        <p>{{ stage()?.description }}</p>
+      }
       @if (meta()) {
         <p class="meta">{{ meta() }}</p>
       }
     </div>
     <div class="actionbar__buttons">
-      @if (editable().size) {
-        <button mat-stroked-button type="button" [disabled]="busy()" (click)="save()">
-          <mat-icon>save</mat-icon> Save
-        </button>
-      }
       @for (action of actions(); track action.key) {
         <button
           mat-flat-button
@@ -81,25 +85,29 @@
   </mat-card>
 
   @if (draft(); as d) {
-    <div class="layout">
-      <app-worksheet-form
-        [draft]="d"
-        [sheet]="s"
-        [editable]="editable()"
-        [clients]="ctx.clients()"
-        [workTypes]="repo.workTypes()"
-        [workflow]="config()"
-        [locale]="ctx.locale.locale"
-        [names]="names"
-        (credentialRevealed)="onCredentialRevealed($event)"
-      />
-      <aside class="side">
-        <app-timeline-panel
-          [history]="s.history"
+    <div class="layout" [class.layout--single]="stage()?.actor === 'any'">
+      <form id="worksheet-form" (submit)="$event.preventDefault(); save()" novalidate>
+        <app-worksheet-form
+          [draft]="d"
+          [sheet]="s"
+          [editable]="editable()"
+          [clients]="ctx.clients()"
+          [agents]="ctx.agents()"
+          [workTypes]="ctx.workTypes()"
+          [workflow]="config()"
           [locale]="ctx.locale.locale"
-          [stageLabel]="stageName"
+          [names]="names"
         />
-      </aside>
+      </form>
+      @if (stage()?.actor !== 'any') {
+        <aside class="side">
+          <app-timeline-panel
+            [history]="s.history"
+            [locale]="ctx.locale.locale"
+            [stageLabel]="stageName"
+          />
+        </aside>
+      }
     </div>
   }
 } @else {

@@ -18,6 +18,7 @@ import {
   ID_PROOF_LABELS,
   MARITAL_LABELS,
   PERSON_LABELS,
+  PERSON_ROUTES,
   PersonDetail,
   PersonKind,
 } from '../domain/people-directory.models';
@@ -49,11 +50,11 @@ const DOCUMENT_TITLES: Record<DocumentKind, string> = {
       <p class="error" role="alert">{{ message }}</p>
     } @else if (person(); as p) {
       <app-page-header [title]="p.name" [badge]="p.code">
-        <a mat-stroked-button [routerLink]="backLink">
-          <mat-icon>arrow_back</mat-icon> All {{ labels.plural.toLowerCase() }}
+        <a class="back-btn" mat-icon-button [routerLink]="backLink" aria-label="Back">
+          <mat-icon>arrow_back</mat-icon>
         </a>
         @if (canEdit) {
-          <a mat-flat-button [routerLink]="[backLink, p.id, 'edit']">
+          <a mat-flat-button class="edit-btn" [routerLink]="[recordBase, p.id, 'edit']">
             <mat-icon>edit</mat-icon> Edit
           </a>
         }
@@ -77,14 +78,6 @@ const DOCUMENT_TITLES: Record<DocumentKind, string> = {
           <div>
             <dt>Date of joining</dt>
             <dd>{{ date(p.joinDate) }}</dd>
-          </div>
-          <div>
-            <dt>Department</dt>
-            <dd>{{ p.departmentName || '—' }}</dd>
-          </div>
-          <div>
-            <dt>Designation</dt>
-            <dd>{{ p.designationName || '—' }}</dd>
           </div>
           <div>
             <dt>Reporting manager</dt>
@@ -243,6 +236,10 @@ const DOCUMENT_TITLES: Record<DocumentKind, string> = {
     :host {
       display: block;
     }
+    .edit-btn {
+      --mat-button-filled-container-shape: 0;
+      border-radius: 0;
+    }
     .card {
       margin-bottom: 1rem;
       padding: 1rem 1.25rem;
@@ -289,9 +286,11 @@ export class PersonDetailPage {
   protected readonly kind: PersonKind = this.route.data['kind'];
   private readonly id = this.route.paramMap.get('id') ?? '';
   protected readonly labels = PERSON_LABELS[this.kind];
-  protected readonly backLink = this.kind === 'employee' ? '/hr/people' : '/hr/people/articles';
+  protected readonly backLink = PERSON_ROUTES[this.kind].list;
+  protected readonly recordBase = PERSON_ROUTES[this.kind].base;
   private readonly session = inject(SessionService);
-  protected readonly canUpload = this.session.can('hr.create');
+  // View page is read-only for files (no upload controls).
+  protected readonly canUpload = false;
   protected readonly canEdit = this.session.can('hr.edit');
 
   protected readonly genders = GENDER_LABELS;

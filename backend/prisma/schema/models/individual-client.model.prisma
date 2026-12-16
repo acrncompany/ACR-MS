@@ -1,0 +1,19 @@
+/// Details only an INDIVIDUAL client has. One row per client.
+model IndividualClient {
+  id          String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId    String    @db.Uuid
+  clientId    String    @db.Uuid
+  dateOfBirth DateTime? @db.Date
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  createdBy   String?   @db.Uuid
+  updatedAt   DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedBy   String?   @db.Uuid
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  client Client @relation(fields: [tenantId, clientId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, clientId])
+  @@index([tenantId])
+  @@map("individual_clients")
+}

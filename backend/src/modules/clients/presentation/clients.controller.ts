@@ -31,7 +31,6 @@ import {
   GetClientReferenceDataUseCase,
   GetClientUseCase,
   ListClientsUseCase,
-  ListTeamOptionsUseCase,
   PeekClientCodeUseCase,
   SetClientActiveUseCase,
   UpdateClientUseCase,
@@ -69,7 +68,6 @@ export class ClientsController {
     private readonly listClients: ListClientsUseCase,
     private readonly getClient: GetClientUseCase,
     private readonly referenceData: GetClientReferenceDataUseCase,
-    private readonly teamOptions: ListTeamOptionsUseCase,
     private readonly peekCode: PeekClientCodeUseCase,
     private readonly createClient: CreateClientUseCase,
     private readonly updateClient: UpdateClientUseCase,
@@ -99,12 +97,6 @@ export class ClientsController {
   @Get('next-code')
   nextCode() {
     return this.peekCode.execute();
-  }
-
-  @RequirePermission('clients.view')
-  @Get('team-options')
-  async team() {
-    return { items: await this.teamOptions.execute() };
   }
 
   @RequirePermission('clients.view')

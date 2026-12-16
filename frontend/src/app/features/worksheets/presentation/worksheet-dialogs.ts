@@ -1,22 +1,23 @@
+import { DialogActions } from '../../../shared/components/dialog-actions/dialog-actions';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { MatSnackBar } from '@angular/material/snack-bar';
-import { todayIso } from '../../../shared/utils/date';
-import { Client, RecurringFrequency, RecurringRule } from '../../clients/domain/client.models';
+import { Router } from '@angular/router';
+import { SessionService } from '../../../core/auth/session.service';
+import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { SearchSelect } from '../../../shared/components/search-select/search-select';
+import { toApiError } from '../../../core/http/api-error';
+import { Client } from '../../clients/domain/client.models';
 import { ClientRepository } from '../../clients/domain/client.repository';
-import { endedQuarterLabel, monthLabel, previousFinancialYear } from '../domain/period';
 import {
   ActionPayload,
   AssigneeSlot,
   ReassignPayload,
   RetargetPayload,
-  WorkType,
 } from '../domain/worksheet.models';
-import { Assignee, NewWorksheetInput } from '../domain/worksheet.repository';
+import { Assignee } from '../domain/worksheet.repository';
 import { ActionDef } from '../domain/workflow.models';
-import { WsSelect, WsText } from './ws-fields';
+import { TextField } from '../../../shared/components/form-field/form-field';
 
 const DIALOG_STYLES = `
   .content {
@@ -49,38 +50,32 @@ export interface ActionDialogData {
 /** Collects what a stage action needs: assignee, target date and/or a comment. */
 @Component({
   selector: 'app-action-dialog',
-  imports: [MatButtonModule, MatDialogModule, WsSelect, WsText],
+  imports: [DialogActions, MatButtonModule, MatDialogModule, SearchSelect, TextField],
   template: `
     <h2 mat-dialog-title>{{ data.action.label }}</h2>
     <mat-dialog-content class="content">
       <p class="sub">{{ data.workNo }} · {{ data.title }}</p>
       @if (needsAssignee) {
         @if (data.assignees.length) {
-          <app-ws-select
-            [label]="data.slotLabel"
-            [options]="options"
-            [allowEmpty]="false"
-            [(value)]="assigneeId"
-          />
+          <app-search-select [label]="data.slotLabel" [options]="options" [(value)]="assigneeId" />
         } @else {
           <p class="error" role="alert">There is nobody below you to assign this to.</p>
         }
       }
       @if (needsTarget) {
-        <app-ws-text label="Target date" type="date" [(value)]="targetDate" />
+        <app-text-field label="Target date" type="date" [(value)]="targetDate" />
       }
-      <app-ws-text
+      <app-text-field
         [label]="data.action.commentRequired ? 'Comment (required)' : 'Comment (optional)'"
         type="textarea"
         [(value)]="comment"
       />
     </mat-dialog-content>
-    <mat-dialog-actions align="end">
-      <button mat-button type="button" mat-dialog-close>Cancel</button>
-      <button mat-flat-button type="button" [disabled]="!valid()" (click)="confirm()">
-        {{ data.action.label }}
-      </button>
-    </mat-dialog-actions>
+    <app-dialog-actions
+      [saveLabel]="data.action.label"
+      [disabled]="!valid()"
+      (confirmed)="confirm()"
+    />
   `,
   styles: DIALOG_STYLES,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -130,32 +125,21 @@ export interface ReassignDialogData {
 
 @Component({
   selector: 'app-reassign-dialog',
-  imports: [MatButtonModule, MatDialogModule, WsSelect, WsText],
+  imports: [DialogActions, MatButtonModule, MatDialogModule, SearchSelect, TextField],
   template: `
     <h2 mat-dialog-title>Reassign</h2>
     <mat-dialog-content class="content">
       <p class="sub">{{ data.workNo }} · the old and new person are recorded with your reason.</p>
-      <app-ws-select
-        label="Who to change"
-        [options]="slotOptions"
-        [allowEmpty]="false"
-        [(value)]="slot"
-      />
+      <app-search-select label="Who to change" [options]="slotOptions" [(value)]="slot" />
       <p class="sub">Currently: {{ selected().current }}</p>
-      <app-ws-select
+      <app-search-select
         label="New assignee"
         [options]="candidateOptions()"
-        [allowEmpty]="false"
         [(value)]="assigneeId"
       />
-      <app-ws-text label="Reason (required)" type="textarea" [(value)]="reason" />
+      <app-text-field label="Reason (required)" type="textarea" [(value)]="reason" />
     </mat-dialog-content>
-    <mat-dialog-actions align="end">
-      <button mat-button type="button" mat-dialog-close>Cancel</button>
-      <button mat-flat-button type="button" [disabled]="!valid()" (click)="confirm()">
-        Reassign
-      </button>
-    </mat-dialog-actions>
+    <app-dialog-actions saveLabel="Reassign" [disabled]="!valid()" (confirmed)="confirm()" />
   `,
   styles: DIALOG_STYLES,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -200,7 +184,7 @@ export interface RetargetDialogData {
 
 @Component({
   selector: 'app-retarget-dialog',
-  imports: [MatButtonModule, MatDialogModule, WsText],
+  imports: [DialogActions, MatButtonModule, MatDialogModule, TextField],
   template: `
     <h2 mat-dialog-title>Re-target</h2>
     <mat-dialog-content class="content">
@@ -208,15 +192,10 @@ export interface RetargetDialogData {
         {{ data.workNo }} · current target {{ data.current || 'not set' }}. The old and new date are
         recorded with your reason.
       </p>
-      <app-ws-text label="New target date" type="date" [(value)]="targetDate" />
-      <app-ws-text label="Reason (required)" type="textarea" [(value)]="reason" />
+      <app-text-field label="New target date" type="date" [(value)]="targetDate" />
+      <app-text-field label="Reason (required)" type="textarea" [(value)]="reason" />
     </mat-dialog-content>
-    <mat-dialog-actions align="end">
-      <button mat-button type="button" mat-dialog-close>Cancel</button>
-      <button mat-flat-button type="button" [disabled]="!valid()" (click)="confirm()">
-        Re-target
-      </button>
-    </mat-dialog-actions>
+    <app-dialog-actions saveLabel="Re-target" [disabled]="!valid()" (confirmed)="confirm()" />
   `,
   styles: DIALOG_STYLES,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -238,288 +217,107 @@ export class RetargetDialog {
 
 // ------------------------------------------------------------------ new sheet
 
-export interface NewSheetDialogData {
-  clients: Client[];
-  workTypes: WorkType[];
-}
-
-function suggestedPeriod(type: WorkType | undefined): string {
-  const today = todayIso();
-  switch (type?.periodKind) {
-    case 'month':
-      return monthLabel(today);
-    case 'fy':
-      return previousFinancialYear(today);
-    case 'quarter':
-      return endedQuarterLabel(today) ?? '';
-    default:
-      return '';
-  }
-}
-
+/** Only the client is chosen here; the works are chosen on the sheet itself. */
 @Component({
   selector: 'app-new-sheet-dialog',
-  imports: [MatButtonModule, MatDialogModule, WsSelect, WsText],
+  imports: [DialogActions, MatButtonModule, MatDialogModule, MatIconModule, SearchSelect],
   template: `
-    <h2 mat-dialog-title>New work sheet</h2>
+    <h2 mat-dialog-title>New Work Sheet</h2>
     <mat-dialog-content class="content">
-      <p class="sub">
-        Pick the client and the work. You can fill in the rest on the sheet before submitting it.
-      </p>
-      <app-ws-select
+      <app-search-select
         label="Client"
-        [options]="clientOptions"
-        [allowEmpty]="false"
+        emptyText="No matching client"
+        [explicitSearch]="true"
+        [localFilter]="false"
+        [loading]="searching()"
+        [options]="clientOptions()"
+        [error]="searchError()"
         [(value)]="clientId"
+        (searchRequest)="search($event)"
       />
-      <app-ws-select
-        label="Nature of work"
-        [options]="typeOptions"
-        [allowEmpty]="false"
-        [value]="workTypeKey()"
-        (valueChange)="onType($event)"
-      />
-      <app-ws-text label="Period / year" [(value)]="period" />
+      @if (clientId()) {
+        <p class="sub">No pending invoices.</p>
+      }
+      @if (canCreateClient && !clientId()) {
+        <div class="center">
+          <button mat-flat-button type="button" (click)="createClient()">
+            <mat-icon>add</mat-icon>
+            New client
+          </button>
+        </div>
+      }
     </mat-dialog-content>
-    <mat-dialog-actions align="end">
-      <button mat-button type="button" mat-dialog-close>Cancel</button>
-      <button mat-flat-button type="button" [disabled]="!valid()" (click)="confirm()">
-        Create sheet
-      </button>
-    </mat-dialog-actions>
+    <app-dialog-actions saveLabel="Create" [disabled]="!clientId()" (confirmed)="confirm()" />
   `,
-  styles: DIALOG_STYLES,
+  styles: [
+    DIALOG_STYLES,
+    `
+      /* Large dialog; the client field stays at the top. */
+      .content {
+        align-content: start;
+        width: min(34rem, 90vw);
+        min-height: 18rem;
+      }
+      .center {
+        display: flex;
+        justify-content: center;
+      }
+    `,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class NewSheetDialog {
-  protected readonly data = inject<NewSheetDialogData>(MAT_DIALOG_DATA);
-  private readonly ref = inject(MatDialogRef<NewSheetDialog, NewWorksheetInput>);
+  private readonly clientRepo = inject(ClientRepository);
+  private readonly ref = inject(MatDialogRef<NewSheetDialog, string>);
+  private readonly router = inject(Router);
+  protected readonly canCreateClient = inject(SessionService).can('clients.create');
 
-  protected readonly clientOptions = this.data.clients.map((c) => ({ value: c.id, label: c.name }));
-  protected readonly typeOptions = this.data.workTypes.map((t) => ({
-    value: t.key,
-    label: t.label,
-  }));
-  protected readonly clientId = signal('');
-  protected readonly workTypeKey = signal('');
-  protected readonly period = signal('');
-  protected readonly valid = computed(
-    () => !!this.clientId() && !!this.workTypeKey() && !!this.period().trim(),
+  private readonly found = signal<Client[]>([]);
+  protected readonly clientOptions = computed(() =>
+    this.found().map((c) => ({
+      value: c.id,
+      label: `${c.clientCode} · ${c.name}`,
+      shortLabel: c.name,
+    })),
   );
+  protected readonly clientId = signal('');
+  protected readonly searching = signal(false);
+  protected readonly searchError = signal<string | null>(null);
 
-  protected onType(key: string): void {
-    this.workTypeKey.set(key);
-    this.period.set(suggestedPeriod(this.data.workTypes.find((t) => t.key === key)));
-  }
-
-  protected confirm(): void {
-    const client = this.data.clients.find((c) => c.id === this.clientId());
-    if (!client || !this.valid()) return;
-    this.ref.close({
-      clientId: client.id,
-      workTypeKey: this.workTypeKey(),
-      period: this.period().trim(),
-      mobile: client.directors[0]?.phone ?? '',
-      contacts: client.directors.map((p) => ({ name: p.name, phone: p.phone, email: p.email })),
-    });
-  }
-}
-
-// ------------------------------------------------------------ recurring setup
-
-export interface RecurringDialogData {
-  clients: Client[];
-  workTypes: WorkType[];
-  /** Called after any change so the caller can reload its client list. */
-  onChanged: () => void;
-}
-
-/** Which clients get a sheet generated automatically each period. */
-@Component({
-  selector: 'app-recurring-dialog',
-  imports: [MatButtonModule, MatDialogModule, MatIconModule, WsSelect],
-  template: `
-    <h2 mat-dialog-title>Recurring work</h2>
-    <mat-dialog-content class="rec">
-      <p class="sub">
-        "Generate this month's sheets" creates one sheet per client and period for the work listed
-        here. Quarterly work is generated in the month after the quarter ends.
-      </p>
-      @for (client of clients(); track client.id) {
-        <section class="client">
-          <h3>{{ client.name }}</h3>
-          <div class="rules">
-            @for (rule of client.recurring; track rule.workTypeKey + rule.frequency) {
-              <span class="chip">
-                {{ typeLabel(rule.workTypeKey) }} · {{ rule.frequency }}
-                <button
-                  type="button"
-                  class="x"
-                  [attr.aria-label]="'Remove ' + typeLabel(rule.workTypeKey)"
-                  (click)="remove(client, rule)"
-                >
-                  <mat-icon>close</mat-icon>
-                </button>
-              </span>
-            } @empty {
-              <span class="none">No recurring work</span>
-            }
-          </div>
-          <div class="add">
-            <app-ws-select
-              label="Work"
-              [options]="typeOptions"
-              [value]="draftType()[client.id] ?? ''"
-              (valueChange)="setDraftType(client.id, $event)"
-            />
-            <app-ws-select
-              label="Frequency"
-              [options]="frequencies"
-              [allowEmpty]="false"
-              [value]="draftFrequency()[client.id] ?? 'monthly'"
-              (valueChange)="setDraftFrequency(client.id, $event)"
-            />
-            <button
-              mat-stroked-button
-              type="button"
-              [disabled]="!draftType()[client.id]"
-              (click)="add(client)"
-            >
-              Add
-            </button>
-          </div>
-        </section>
-      }
-    </mat-dialog-content>
-    <mat-dialog-actions align="end">
-      <button mat-button type="button" mat-dialog-close>Done</button>
-    </mat-dialog-actions>
-  `,
-  styles: `
-    .rec {
-      display: grid;
-      gap: 0.75rem;
-      width: min(44rem, 90vw);
-    }
-    .sub {
-      margin: 0;
-      color: var(--mat-sys-on-surface-variant);
-    }
-    .client {
-      padding: 0.6rem 0;
-      border-bottom: 1px solid var(--mat-sys-outline-variant);
-    }
-    h3 {
-      margin: 0 0 0.4rem;
-      font: var(--mat-sys-title-small);
-    }
-    .rules {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.4rem;
-      margin-bottom: 0.5rem;
-    }
-    .chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.2rem;
-      padding: 0 0.3rem 0 0.7rem;
-      border-radius: 999px;
-      background: var(--mat-sys-secondary-container);
-      color: var(--mat-sys-on-secondary-container);
-      font: var(--mat-sys-label-medium);
-      line-height: 1.7rem;
-    }
-    .x {
-      display: inline-grid;
-      place-items: center;
-      width: 1.5rem;
-      height: 1.5rem;
-      border: 0;
-      border-radius: 50%;
-      background: transparent;
-      color: inherit;
-      cursor: pointer;
-    }
-    .x mat-icon {
-      width: 1rem;
-      height: 1rem;
-      font-size: 1rem;
-    }
-    .none {
-      color: var(--mat-sys-on-surface-variant);
-      font: var(--mat-sys-body-small);
-    }
-    .add {
-      display: grid;
-      grid-template-columns: 1fr 9rem auto;
-      gap: 0.5rem;
-      align-items: center;
-    }
-    @media (max-width: 40rem) {
-      .add {
-        grid-template-columns: 1fr;
-      }
-    }
-  `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
-})
-export class RecurringDialog {
-  protected readonly data = inject<RecurringDialogData>(MAT_DIALOG_DATA);
-  private readonly repo = inject(ClientRepository);
-  private readonly snackBar = inject(MatSnackBar);
-
-  protected readonly clients = signal(this.data.clients);
-  protected readonly typeOptions = this.data.workTypes
-    .filter((t) => t.periodKind !== 'text')
-    .map((t) => ({ value: t.key, label: t.label }));
-  protected readonly frequencies = [
-    { value: 'monthly', label: 'Monthly' },
-    { value: 'quarterly', label: 'Quarterly' },
-  ];
-  protected readonly draftType = signal<Record<string, string>>({});
-  protected readonly draftFrequency = signal<Record<string, string>>({});
-
-  protected typeLabel(key: string): string {
-    return this.data.workTypes.find((t) => t.key === key)?.label ?? key;
-  }
-
-  protected setDraftType(clientId: string, value: string): void {
-    this.draftType.update((all) => ({ ...all, [clientId]: value }));
-  }
-
-  protected setDraftFrequency(clientId: string, value: string): void {
-    this.draftFrequency.update((all) => ({ ...all, [clientId]: value }));
-  }
-
-  protected add(client: Client): void {
-    const workTypeKey = this.draftType()[client.id];
-    const frequency = (this.draftFrequency()[client.id] ?? 'monthly') as RecurringFrequency;
-    if (!workTypeKey) return;
-    const rules = [
-      ...client.recurring.filter((r) => r.workTypeKey !== workTypeKey),
-      { workTypeKey, frequency },
-    ];
-    this.save(client, rules);
-    this.setDraftType(client.id, '');
-  }
-
-  protected remove(client: Client, rule: RecurringRule): void {
-    this.save(
-      client,
-      client.recurring.filter((r) => r !== rule),
-    );
-  }
-
-  private save(client: Client, rules: RecurringRule[]): void {
-    this.repo.updateRecurring(client.id, rules).subscribe({
-      next: () => {
-        this.clients.update((list) =>
-          list.map((c) => (c.id === client.id ? { ...c, recurring: rules } : c)),
+  /** Searches active clients by client code and name only. */
+  protected search(q: string): void {
+    this.searching.set(true);
+    this.searchError.set(null);
+    this.found.set([]);
+    this.clientRepo.list({ q, page: 1, pageSize: 20, active: true }).subscribe({
+      next: (page) => {
+        // The server also matches PAN and GSTIN; this picker filters by code and name only.
+        const needle = q.trim().toLowerCase();
+        this.found.set(
+          page.items.filter(
+            (c) =>
+              !needle ||
+              c.clientCode.toLowerCase().includes(needle) ||
+              c.name.toLowerCase().includes(needle),
+          ),
         );
-        this.data.onChanged();
+        this.searching.set(false);
       },
-      error: (e: Error) => this.snackBar.open(e.message, 'OK', { duration: 5000 }),
+      error: (e: unknown) => {
+        this.searching.set(false);
+        this.searchError.set(toApiError(e).message);
+      },
     });
+  }
+
+  /** Leaves the dialog for the client creation page (no sheet is started). */
+  protected createClient(): void {
+    this.ref.close();
+    void this.router.navigate(['/masters/clients/new']);
+  }
+
+  /** Closes with the chosen client's id; the sheet itself is created later, on its own page. */
+  protected confirm(): void {
+    if (this.clientId()) this.ref.close(this.clientId());
   }
 }

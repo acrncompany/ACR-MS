@@ -17,7 +17,17 @@ import {
   PersonKind,
 } from './people.records.js';
 
+/** What a login (users.employeeId) needs to know about an employee. */
+export interface EmployeeForLogin {
+  id: string;
+  code: string;
+  name: string;
+  active: boolean;
+}
+
 export abstract class PeopleRepository {
+  /** A non-deleted employee (current tenant), for linking a login to it. */
+  abstract findEmployeeForLogin(id: string): Promise<EmployeeForLogin | null>;
   abstract listDepartments(query: PeopleQuery): Promise<PeoplePage<HrDepartmentRecord>>;
   abstract listDesignations(query: PeopleQuery): Promise<PeoplePage<HrDesignationRecord>>;
   abstract listPeople(kind: PersonKind, query: PeopleQuery): Promise<PeoplePage<HrPersonRecord>>;
@@ -36,9 +46,9 @@ export abstract class PeopleRepository {
 
   /** Reference checks for the use cases: the row must exist, be active and not deleted. */
   abstract activeDepartmentExists(id: string): Promise<boolean>;
-  /** The department of an active designation, or null when there is no such designation. */
-  abstract activeDesignationDepartment(id: string): Promise<{ departmentId: string } | null>;
   abstract activeEmployeeExists(id: string): Promise<boolean>;
+  /** Ids of ACTIVE employees by code (upper case), for the bulk import's reporting manager. */
+  abstract activeEmployeeIdsByCode(codes: string[]): Promise<Map<string, string>>;
 
   /** Each create issues the code and inserts the row and the audit row in ONE transaction. */
   abstract createDepartment(

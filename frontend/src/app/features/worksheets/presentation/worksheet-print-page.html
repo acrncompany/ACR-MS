@@ -1,6 +1,6 @@
 @if (sheet(); as s) {
   <div class="toolbar">
-    <a mat-stroked-button [routerLink]="['/worksheets', s.id]">
+    <a class="back-btn" mat-stroked-button [routerLink]="['/worksheets', s.id]">
       <mat-icon>arrow_back</mat-icon> Back to sheet
     </a>
     <button mat-flat-button type="button" (click)="print()">
@@ -29,11 +29,7 @@
       </tr>
       <tr>
         <th>Reference</th>
-        <td colspan="3">{{ s.reference }}</td>
-        <th>Mobile</th>
-        <td>{{ s.mobile }}</td>
-        <th>Others</th>
-        <td>{{ s.others }}</td>
+        <td colspan="9">{{ ctx.agentName(s.agentId) }}</td>
       </tr>
       <tr>
         <th>Assigned by</th>
@@ -53,11 +49,11 @@
         <th>Name</th>
         <td colspan="3">{{ ctx.clientName(s.clientId) }}</td>
         <th>Organisation type</th>
-        <td>{{ client()?.organisationTypeLabel }}</td>
+        <td>{{ client()?.organisationTypeLabel || 'Individual' }}</td>
       </tr>
       <tr>
         <th>Address</th>
-        <td colspan="3">{{ client()?.address }}</td>
+        <td colspan="3">{{ client() ? addressLine(client()!) : '' }}</td>
         <th>PAN / GSTIN</th>
         <td>{{ client()?.pan }} {{ client()?.gstin }}</td>
       </tr>
@@ -65,19 +61,11 @@
         <th>Proprietor / partners / directors</th>
         <td colspan="3">
           @for (p of client()?.directors ?? []; track p.id) {
-            <div>{{ p.name }} {{ p.phone }}</div>
+            <div>{{ p.name }} {{ p.mobile }}</div>
           }
         </td>
-        <th>Previous auditor</th>
-        <td>{{ client()?.previousAuditor }}</td>
-      </tr>
-      <tr>
-        <th>Contacts</th>
-        <td colspan="5">
-          @for (c of s.contacts; track $index) {
-            <div>{{ c.name }} · {{ c.phone }} · {{ c.email }}</div>
-          }
-        </td>
+        <th></th>
+        <td></td>
       </tr>
     </table>
 
@@ -85,11 +73,7 @@
     <table class="box">
       <tr>
         <th>Nature of work</th>
-        <td>{{ ctx.typeLabel(s.workTypeKey) }}</td>
-        <th>Period / year</th>
-        <td>{{ s.period }}</td>
-        <th>Score</th>
-        <td>{{ s.score }}</td>
+        <td colspan="5">{{ ctx.worksLabel(s.workIds) }}</td>
       </tr>
       <tr>
         <th>Specific requirements</th>

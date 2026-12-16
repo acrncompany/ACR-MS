@@ -1,0 +1,21 @@
+/// Join table (work sheet <-> Works master): the "Nature of work" of a sheet, one or more works.
+/// Hard delete; every change is covered by the sheet's audit row.
+model WorkSheetWork {
+  id          String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId    String   @db.Uuid
+  workSheetId String   @db.Uuid
+  workId      String   @db.Uuid
+  /// Order in which the works were chosen.
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  createdBy   String?  @db.Uuid
+
+  tenant    Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  workSheet WorkSheet     @relation(fields: [tenantId, workSheetId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  work      ComplianceLaw @relation(fields: [tenantId, workId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([tenantId, workSheetId, workId])
+  @@index([tenantId])
+  @@index([tenantId, workId])
+  @@map("work_sheet_works")
+}

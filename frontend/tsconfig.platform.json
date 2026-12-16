@@ -1,0 +1,10 @@
+/* The platform (super admin) app. It may import only the shared UI and the shared core pieces of
+   src/app (config, http, theme); ESLint enforces the boundary. */
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": []
+  },
+  "include": ["platform/src/**/*.ts"],
+  "exclude": ["platform/src/**/*.spec.ts"]
+}

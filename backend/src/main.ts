@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
+import { Logger as NestLogger } from '@nestjs/common';
 import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module.js';
 import { configureApp } from './app.setup.js';
@@ -13,6 +14,14 @@ async function bootstrap(): Promise<void> {
   app.useLogger(app.get(Logger));
   configureApp(app, config);
   app.enableShutdownHooks();
+  // Shows how the client IP (rate limits, audit) is resolved; behind one Nginx it must say 1.
+  new NestLogger('Bootstrap').log(
+    `TRUST_PROXY=${config.get('TRUST_PROXY')}: client IP = ${
+      config.get('TRUST_PROXY') > 0
+        ? `X-Forwarded-For, ${config.get('TRUST_PROXY')} trusted proxy hop(s)`
+        : 'socket address (X-Forwarded-For ignored)'
+    }; CORS origins: ${config.corsOrigins.join(', ')}`,
+  );
 
   await app.listen(config.get('PORT'));
 }

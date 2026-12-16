@@ -4,6 +4,7 @@ import { PrismaWorksRepository } from './data/prisma-works.repository.js';
 import { WorksRepository } from './domain/works.repository.js';
 import {
   CreateWorkUseCase,
+  ListWorkOptionsUseCase,
   ListWorksUseCase,
   PeekWorkCodeUseCase,
   UpdateWorkUseCase,
@@ -16,6 +17,7 @@ import { WorksController } from './presentation/works.controller.js';
   providers: [
     { provide: WorksRepository, useClass: PrismaWorksRepository },
     ListWorksUseCase,
+    ListWorkOptionsUseCase,
     CreateWorkUseCase,
     PeekWorkCodeUseCase,
     UpdateWorkUseCase,

@@ -14,7 +14,7 @@ export interface ApiError {
   code: string | null;
   /** A readable message safe to show to the user. */
   message: string;
-  /** Per-field problems of a 400 VALIDATION_FAILED, keyed by field path (e.g. "directors.0.din"). */
+  /** Per-field problems of a 400 VALIDATION_FAILED, keyed by field path (e.g. "directors.0.designation"). */
   fields: Record<string, string>;
 }
 

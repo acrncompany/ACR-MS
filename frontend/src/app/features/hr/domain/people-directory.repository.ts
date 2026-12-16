@@ -10,6 +10,7 @@ import {
   AdditionalDocument,
   DocumentInfo,
   DocumentKind,
+  ImportResult,
   PersonDetail,
   PersonEntry,
   PersonInput,
@@ -37,6 +38,11 @@ export abstract class PeopleDirectoryRepository {
   abstract createDepartment(input: DepartmentInput): Observable<DepartmentEntry>;
   abstract createDesignation(input: DesignationInput): Observable<DesignationEntry>;
   abstract createPerson(kind: PersonKind, input: PersonInput): Observable<PersonDetail>;
+
+  /** Bulk add from an Excel (.xlsx) file; the server validates every row. */
+  abstract importPeople(kind: PersonKind, file: File): Observable<ImportResult>;
+  /** The Excel template with the exact columns the import expects. */
+  abstract importTemplate(kind: PersonKind): Observable<Blob>;
 
   /** Replaces the editable fields of a record (the code never changes). */
   abstract updatePerson(kind: PersonKind, id: string, input: PersonInput): Observable<PersonDetail>;

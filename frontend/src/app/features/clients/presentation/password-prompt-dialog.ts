@@ -1,3 +1,4 @@
+import { DialogActions } from '../../../shared/components/dialog-actions/dialog-actions';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -19,6 +20,7 @@ export interface PasswordPromptData {
 @Component({
   selector: 'app-password-prompt-dialog',
   imports: [
+    DialogActions,
     ReactiveFormsModule,
     MatButtonModule,
     MatDialogModule,
@@ -44,15 +46,17 @@ export interface PasswordPromptData {
           }
         </mat-form-field>
       </mat-dialog-content>
-      <mat-dialog-actions align="end">
-        <button mat-button type="button" mat-dialog-close>Cancel</button>
-        <button mat-flat-button type="submit">{{ data.confirmLabel }}</button>
-      </mat-dialog-actions>
+      <app-dialog-actions [saveLabel]="data.confirmLabel" />
     </form>
   `,
   styles: `
     .full {
-      width: min(28rem, 90vw);
+      width: min(22rem, 90vw);
+      margin-top: 1rem;
+      margin-bottom: 1rem;
+    }
+    p {
+      margin: 0.5rem 0 0;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

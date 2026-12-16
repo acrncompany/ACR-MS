@@ -1,9 +1,15 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, map } from 'rxjs';
+import { Observable, catchError, map, of } from 'rxjs';
 import { AppConfigService } from '../../../core/config/app-config.service';
 import { Page } from '../../../core/http/page';
-import { AssignableStaff, NewStaffInput, StaffInput, StaffMember } from '../domain/admin.models';
+import {
+  AssignableStaff,
+  LinkableEmployee,
+  NewStaffInput,
+  StaffInput,
+  StaffMember,
+} from '../domain/admin.models';
 import { CreatedStaff, StaffQuery, StaffRepository } from '../domain/staff.repository';
 
 @Injectable()
@@ -16,10 +22,13 @@ export class ApiStaffRepository extends StaffRepository {
   }
 
   list(query: StaffQuery): Observable<Page<StaffMember>> {
-    let params = new HttpParams().set('page', query.page).set('pageSize', query.pageSize);
-    if (query.q.trim()) params = params.set('q', query.q.trim());
-    if (query.active !== null) params = params.set('active', String(query.active));
-    return this.http.get<Page<StaffMember>>(this.base, { params });
+    return this.http.get<Page<StaffMember>>(this.base, { params: pageParams(query) });
+  }
+
+  resettable(query: StaffQuery): Observable<Page<StaffMember>> {
+    return this.http.get<Page<StaffMember>>(`${this.base}/resettable`, {
+      params: pageParams(query),
+    });
   }
 
   get(id: string): Observable<StaffMember> {
@@ -38,8 +47,11 @@ export class ApiStaffRepository extends StaffRepository {
       .pipe(map((r) => r.positionIds));
   }
 
-  nextCode(): Observable<string> {
-    return this.http.get<{ code: string }>(`${this.base}/next-code`).pipe(map((r) => r.code));
+  linkableEmployees(): Observable<LinkableEmployee[]> {
+    // The People options need hr.view: without it there is simply nothing to link.
+    return this.http
+      .get<LinkableEmployee[]>(`${this.config.config.api.baseUrl}/hr/employees/options`)
+      .pipe(catchError(() => of([])));
   }
 
   create(input: NewStaffInput): Observable<CreatedStaff> {
@@ -50,11 +62,28 @@ export class ApiStaffRepository extends StaffRepository {
     return this.http.patch<StaffMember>(`${this.base}/${id}`, input);
   }
 
+  changeUsername(id: string, username: string): Observable<StaffMember> {
+    return this.http.patch<StaffMember>(`${this.base}/${id}/username`, { username });
+  }
+
   setActive(id: string, active: boolean): Observable<void> {
     return this.http.post<void>(`${this.base}/${id}/${active ? 'reactivate' : 'deactivate'}`, null);
+  }
+
+  resetPassword(id: string, currentPassword: string): Observable<{ temporaryPassword: string }> {
+    return this.http.post<{ temporaryPassword: string }>(`${this.base}/${id}/reset-password`, {
+      currentPassword,
+    });
   }
 
   delete(id: string): Observable<void> {
     return this.http.delete<void>(`${this.base}/${id}`);
   }
+}
+
+function pageParams(query: StaffQuery): HttpParams {
+  let params = new HttpParams().set('page', query.page).set('pageSize', query.pageSize);
+  if (query.q.trim()) params = params.set('q', query.q.trim());
+  if (query.active !== null) params = params.set('active', String(query.active));
+  return params;
 }

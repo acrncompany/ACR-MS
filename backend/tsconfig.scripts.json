@@ -1,0 +1,8 @@
+{
+  // Dev-only scripts (scripts/dev). Compiled with the real TypeScript compiler because Nest
+  // dependency injection needs decorator metadata, which tsx (esbuild) does not emit. Output in
+  // dist-scripts/ (git-ignored), never in the production dist/.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "outDir": "./dist-scripts", "incremental": false, "sourceMap": false },
+  "include": ["scripts/**/*.ts"]
+}

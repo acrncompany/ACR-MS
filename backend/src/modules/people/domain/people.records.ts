@@ -21,7 +21,8 @@ export interface HrDesignationRecord {
 }
 
 /** Employees and articles share one profile; they differ only in code series and table. */
-export type PersonKind = 'employee' | 'article';
+/** `article` = CA articles, `cma` = CMA articles (same table, told apart by category). */
+export type PersonKind = 'employee' | 'article' | 'cma';
 
 export type Gender = 'MALE' | 'FEMALE' | 'OTHER';
 export type MaritalStatus = 'SINGLE' | 'MARRIED' | 'DIVORCED' | 'WIDOWED';
@@ -34,7 +35,7 @@ export interface PersonAddress {
   houseName: string;
   postOffice: string;
   district: string;
-  pinCode: string;
+  pinCode: number | null;
   state: string;
 }
 
@@ -70,10 +71,6 @@ export interface HrPersonRecord {
   name: string;
   email: string;
   mobNo: string;
-  departmentId: string | null;
-  departmentName: string | null;
-  designationId: string | null;
-  designationName: string | null;
   reportingManagerId: string | null;
   reportingManagerName: string | null;
   /** ISO date (YYYY-MM-DD). */
@@ -121,6 +118,8 @@ export interface HrOption {
   name: string;
   /** Designations only: the department they belong to. */
   departmentId?: string;
+  /** Employees only: the permanent People code (ACR-0001), e.g. the default login username. */
+  code?: string;
 }
 
 export interface PeopleQuery {
@@ -157,8 +156,6 @@ export interface NewPerson {
   lastName: string;
   email: string;
   mobNo: string;
-  departmentId: string | null;
-  designationId: string | null;
   reportingManagerId: string | null;
   /** ISO date (YYYY-MM-DD). */
   joinDate: string;

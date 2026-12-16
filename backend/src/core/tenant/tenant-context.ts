@@ -8,7 +8,8 @@ interface TenantStore {
 
 /**
  * Request-scoped tenant, carried by AsyncLocalStorage. The tenantId is resolved by the server
- * (subdomain, then the verified token) and is never read from a request body or params.
+ * (the verified access token + its session row; at sign-in the Firm ID; for the refresh cookie
+ * and invite links the matching row) and is never read from a request body, query, header or host.
  */
 @Injectable()
 export class TenantContext {

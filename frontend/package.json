@@ -3,8 +3,10 @@
   "version": "0.0.0",
   "scripts": {
     "ng": "ng",
-    "start": "ng serve",
-    "build": "ng build",
+    "start": "ng serve frontend",
+    "start:platform": "ng serve platform",
+    "build": "ng build frontend && ng build platform",
+    "build:platform": "ng build platform",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "lint": "ng lint",

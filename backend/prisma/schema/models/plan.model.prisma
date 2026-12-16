@@ -1,0 +1,17 @@
+/// Subscription plan offered to tenants. GLOBAL reference data (no tenantId, no RLS); filled by
+/// the reference seed, acrms_app can only SELECT it. `limits` holds the plan defaults
+/// (e.g. { "maxUsers": 25 }); a tenant's own limit columns override them.
+model Plan {
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  /// e.g. STARTER (CHECK constraint: capital letters, digits, "_").
+  code      String   @unique
+  name      String
+  limits    Json     @default("{}")
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  tenants Tenant[]
+
+  @@map("plans")
+}

@@ -26,7 +26,8 @@ export const HR_ROUTES: Routes = [
             data: { kind: 'employee' },
             loadComponent: () => personList(),
           },
-          { path: 'articles', data: { kind: 'article' }, loadComponent: () => personList() },
+          { path: 'ca', data: { kind: 'article' }, loadComponent: () => personList() },
+          { path: 'cma', data: { kind: 'cma' }, loadComponent: () => personList() },
           {
             path: 'designations',
             loadComponent: () =>
@@ -45,9 +46,21 @@ export const HR_ROUTES: Routes = [
             loadComponent: () => personForm(),
           },
           {
-            path: 'articles/new',
+            path: 'ca/new',
             canActivate: [permissionGuard],
             data: { permission: 'hr.create', kind: 'article' },
+            loadComponent: () => personForm(),
+          },
+          {
+            path: 'cma/new',
+            canActivate: [permissionGuard],
+            data: { permission: 'hr.create', kind: 'cma' },
+            loadComponent: () => personForm(),
+          },
+          {
+            path: 'cma/:id/edit',
+            canActivate: [permissionGuard],
+            data: { permission: 'hr.edit', kind: 'cma' },
             loadComponent: () => personForm(),
           },
           {
@@ -57,7 +70,7 @@ export const HR_ROUTES: Routes = [
             loadComponent: () => personForm(),
           },
           {
-            path: 'articles/:id/edit',
+            path: 'ca/:id/edit',
             canActivate: [permissionGuard],
             data: { permission: 'hr.edit', kind: 'article' },
             loadComponent: () => personForm(),
@@ -67,7 +80,8 @@ export const HR_ROUTES: Routes = [
             data: { kind: 'employee' },
             loadComponent: () => personDetail(),
           },
-          { path: 'articles/:id', data: { kind: 'article' }, loadComponent: () => personDetail() },
+          { path: 'ca/:id', data: { kind: 'article' }, loadComponent: () => personDetail() },
+          { path: 'cma/:id', data: { kind: 'cma' }, loadComponent: () => personDetail() },
         ],
       },
       // Old address of the People hub.

@@ -12,10 +12,14 @@ import { StaffView } from './staff-view';
   template: `
     <h2 mat-dialog-title>
       {{ staff.name }}
-      <span class="code">{{ staff.employeeCode }}</span>
+      <span class="code">{{ staff.username }}</span>
     </h2>
     <mat-dialog-content>
       <dl class="facts">
+        <div>
+          <dt>Employee</dt>
+          <dd>{{ staff.employeeCode }}</dd>
+        </div>
         <div>
           <dt>Position</dt>
           <dd>

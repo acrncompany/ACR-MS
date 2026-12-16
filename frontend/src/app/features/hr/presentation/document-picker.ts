@@ -12,47 +12,49 @@ import { DocumentInfo, MAX_DOCUMENT_BYTES } from '../domain/people-directory.mod
   imports: [MatButtonModule, MatIconModule],
   template: `
     <div class="slot">
-      <span class="label">{{ label() }}</span>
-      <div class="row">
-        @if (canChoose()) {
-          <button
-            mat-stroked-button
-            class="choose"
-            type="button"
-            (click)="picker.click()"
-            [disabled]="busy()"
-          >
-            <mat-icon>note_add</mat-icon>
-            {{ existing() || file() ? 'Replace file' : 'Choose file' }}
-          </button>
-        }
-        @if (existing() || file()) {
-          <button
-            mat-flat-button
-            class="view"
-            type="button"
-            (click)="view.emit()"
-            aria-label="View file"
-            title="View file"
-          >
-            <mat-icon>visibility</mat-icon>
-          </button>
-        }
-        @if (file() ?? existing()) {
-          <mat-icon class="doc">description</mat-icon>
-        }
-        @if (removable() && file()) {
-          <button
-            type="button"
-            class="remove"
-            (click)="remove()"
-            aria-label="Remove file"
-            title="Remove file"
-          >
-            <mat-icon>delete</mat-icon>
-          </button>
-        }
-        <span class="name">{{ file()?.name ?? existing()?.fileName ?? 'No file' }}</span>
+      <div class="field-box">
+        <span class="field-box__label">{{ label() }}</span>
+        <div class="row">
+          @if (canChoose()) {
+            <button
+              mat-stroked-button
+              class="choose"
+              type="button"
+              (click)="picker.click()"
+              [disabled]="busy()"
+            >
+              <mat-icon>note_add</mat-icon>
+              {{ existing() || file() ? 'Replace file' : 'Choose file' }}
+            </button>
+          }
+          @if (existing() || file()) {
+            <button
+              mat-flat-button
+              class="view"
+              type="button"
+              (click)="view.emit()"
+              aria-label="View file"
+              title="View file"
+            >
+              <mat-icon>visibility</mat-icon>
+            </button>
+          }
+          @if (file() ?? existing()) {
+            <mat-icon class="doc">description</mat-icon>
+          }
+          @if (removable() && file()) {
+            <button
+              type="button"
+              class="remove"
+              (click)="remove()"
+              aria-label="Remove file"
+              title="Remove file"
+            >
+              <mat-icon>delete</mat-icon>
+            </button>
+          }
+          <span class="name">{{ file()?.name ?? existing()?.fileName ?? 'No file' }}</span>
+        </div>
       </div>
       <span class="hint">{{ hint() }}</span>
       @if (error(); as message) {
@@ -72,7 +74,6 @@ import { DocumentInfo, MAX_DOCUMENT_BYTES } from '../domain/people-directory.mod
     /* Fixed width, so a long file name never pushes the next slot (e.g. the resume) sideways. */
     .slot {
       width: 100%;
-      max-width: 24rem;
       /* Action colours: view = blue, replace = orange (light and dark mode). */
       --doc-view-color: light-dark(#1565c0, #90caf9);
       --doc-view-on-color: light-dark(#ffffff, #0b2a4a);
@@ -84,12 +85,8 @@ import { DocumentInfo, MAX_DOCUMENT_BYTES } from '../domain/people-directory.mod
     /* Compact buttons: choose/replace = outlined orange, view = solid blue. */
     .choose,
     .view {
-      --mat-button-outlined-container-height: 30px;
-      --mat-button-filled-container-height: 30px;
       --mat-button-outlined-horizontal-padding: 10px;
       --mat-button-filled-horizontal-padding: 10px;
-      --mat-button-outlined-label-text-size: 12px;
-      --mat-button-filled-label-text-size: 12px;
       --mat-button-outlined-icon-spacing: 4px;
       --mat-button-filled-icon-spacing: 4px;
       --mat-button-outlined-with-icon-horizontal-padding: 10px;
@@ -143,6 +140,8 @@ import { DocumentInfo, MAX_DOCUMENT_BYTES } from '../domain/people-directory.mod
     }
     .row {
       display: flex;
+      flex: 1;
+      min-width: 0;
       flex-wrap: nowrap;
       align-items: center;
       gap: 0.5rem;

@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { issueCode, peekNextCode } from '../../../core/codes/code-sequence.js';
 import { mapIntegrityError } from '../../../core/database/db-errors.js';
-import { PrismaService } from '../../../core/database/prisma.service.js';
+import { PrismaService, type TenantTransaction } from '../../../core/database/prisma.service.js';
 import { RecordAuditUseCase } from '../../audit/domain/record-audit.use-case.js';
 import {
   NewStaff,
@@ -15,7 +14,9 @@ import { StaffRepository } from '../domain/staff.repository.js';
 
 const STAFF_SELECT = {
   id: true,
-  employeeCode: true,
+  username: true,
+  employeeId: true,
+  employee: { select: { code: true } },
   name: true,
   email: true,
   phone: true,
@@ -30,20 +31,23 @@ const STAFF_SELECT = {
     select: {
       name: true,
       code: true,
+      seesAll: true,
       designationCode: true,
       departmentId: true,
       department: { select: { name: true } },
       role: { select: { name: true } },
     },
   },
-  manager: { select: { name: true, employeeCode: true } },
+  manager: { select: { name: true, username: true } },
 } as const;
 
 interface Row {
   id: string;
-  employeeCode: string;
+  username: string;
+  employeeId: string | null;
+  employee: { code: string } | null;
   name: string;
-  email: string;
+  email: string | null;
   phone: string | null;
   address: string | null;
   dateOfBirth: Date | null;
@@ -55,12 +59,13 @@ interface Row {
   position: {
     name: string;
     code: string;
+    seesAll: boolean;
     designationCode: string | null;
     departmentId: string;
     department: { name: string };
     role: { name: string } | null;
   } | null;
-  manager: { name: string; employeeCode: string } | null;
+  manager: { name: string; username: string } | null;
 }
 
 const isoDate = (d: Date | null): string | null => (d ? d.toISOString().slice(0, 10) : null);
@@ -69,7 +74,9 @@ const toDate = (s: string | null | undefined): Date | null | undefined =>
 
 const toRecord = (row: Row): StaffRecord => ({
   id: row.id,
-  employeeCode: row.employeeCode,
+  username: row.username,
+  employeeId: row.employeeId,
+  employeeCode: row.employee?.code ?? null,
   name: row.name,
   email: row.email,
   phone: row.phone,
@@ -85,14 +92,15 @@ const toRecord = (row: Row): StaffRecord => ({
   roleName: row.position?.role?.name ?? null,
   managerId: row.managerId,
   managerName: row.manager?.name ?? null,
-  managerCode: row.manager?.employeeCode ?? null,
+  managerUsername: row.manager?.username ?? null,
+  seesAll: row.position?.seesAll ?? false,
   active: row.status === 'ACTIVE',
   mustChangePassword: row.mustChangePassword,
 });
 
 const ERRORS = {
-  unique: 'Another staff member already uses this email',
-  reference: 'The position, manager or branch does not exist',
+  unique: 'This username, email or employee is already used by another login',
+  reference: 'The position, manager, branch or employee does not exist',
 };
 
 @Injectable()
@@ -104,22 +112,27 @@ export class PrismaStaffRepository extends StaffRepository {
     super();
   }
 
-  peekNextCode(): Promise<string> {
-    return this.prisma.tx((tx) => peekNextCode(tx, 'employee'));
-  }
-
   async list(query: StaffQuery): Promise<StaffPage> {
     const where = {
       deletedAt: null,
       ...(query.active === null
         ? {}
         : { status: (query.active ? 'ACTIVE' : 'DISABLED') as 'ACTIVE' | 'DISABLED' }),
-      ...(query.scopeIds ? { id: { in: query.scopeIds } } : {}),
+      ...(query.scopeIds || query.excludeIds?.length
+        ? {
+            id: {
+              ...(query.scopeIds ? { in: query.scopeIds } : {}),
+              ...(query.excludeIds?.length ? { notIn: query.excludeIds } : {}),
+            },
+          }
+        : {}),
+      ...(query.excludeSeesAll ? { NOT: { position: { seesAll: true } } } : {}),
       ...(query.q
         ? {
             OR: [
               { name: { contains: query.q, mode: 'insensitive' as const } },
-              { employeeCode: { contains: query.q, mode: 'insensitive' as const } },
+              { username: { contains: query.q, mode: 'insensitive' as const } },
+              { employee: { code: { contains: query.q, mode: 'insensitive' as const } } },
               { email: { contains: query.q, mode: 'insensitive' as const } },
             ],
           }
@@ -130,7 +143,7 @@ export class PrismaStaffRepository extends StaffRepository {
       this.prisma.client.user.findMany({
         where,
         select: STAFF_SELECT,
-        orderBy: [{ employeeCode: 'asc' }],
+        orderBy: [{ name: 'asc' }, { username: 'asc' }],
         skip: (query.page - 1) * query.pageSize,
         take: query.pageSize,
       }),
@@ -160,6 +173,19 @@ export class PrismaStaffRepository extends StaffRepository {
     });
   }
 
+  managerChainIds(userId: string): Promise<string[]> {
+    return this.prisma.tx(async (tx) => {
+      const rows = await tx.$queryRaw<{ id: string }[]>`
+        WITH RECURSIVE up AS (
+          SELECT "managerId" AS id FROM users WHERE id = ${userId}::uuid
+          UNION
+          SELECT u."managerId" FROM users u JOIN up ON u.id = up.id
+        )
+        SELECT id FROM up WHERE id IS NOT NULL`;
+      return rows.map((r) => r.id);
+    });
+  }
+
   countReports(userId: string): Promise<number> {
     return this.prisma.client.user.count({ where: { managerId: userId, deletedAt: null } });
   }
@@ -167,13 +193,12 @@ export class PrismaStaffRepository extends StaffRepository {
   async create(input: NewStaff, audit: StaffAuditSpec): Promise<StaffRecord> {
     try {
       return await this.prisma.tx(async (tx) => {
-        // The code is issued INSIDE this transaction: one atomic increment, never count + 1.
-        const employeeCode = await issueCode(tx, 'employee');
         const user = await tx.user.create({
           data: {
+            username: input.username,
+            employeeId: input.employeeId,
             email: input.email,
             name: input.name,
-            employeeCode,
             phone: input.phone,
             address: input.address,
             dateOfBirth: toDate(input.dateOfBirth),
@@ -205,7 +230,7 @@ export class PrismaStaffRepository extends StaffRepository {
           ...audit,
           entity: 'user',
           entityId: user.id,
-          changes: { employeeCode, ...audit.changes },
+          changes: audit.changes,
         });
         const row = await tx.user.findFirstOrThrow({
           where: { id: user.id },
@@ -222,7 +247,7 @@ export class PrismaStaffRepository extends StaffRepository {
     try {
       return await this.prisma.tx(async (tx) => {
         const { roleId, ...fields } = changes;
-        // employeeCode is never part of an update (and a database trigger forbids changing it).
+        // username and the employee link have their own paths (setUsername / creation).
         await tx.user.updateMany({
           where: { id, deletedAt: null },
           data: {
@@ -249,23 +274,65 @@ export class PrismaStaffRepository extends StaffRepository {
     }
   }
 
-  async setStatus(id: string, status: 'ACTIVE' | 'DISABLED', audit: StaffAuditSpec): Promise<void> {
+  async setStatus(
+    id: string,
+    status: 'ACTIVE' | 'DISABLED',
+    audit: StaffAuditSpec,
+    inTransaction?: (tx: TenantTransaction) => Promise<unknown>,
+  ): Promise<void> {
     await this.prisma.tx(async (tx) => {
       await tx.user.updateMany({
         where: { id, deletedAt: null },
         data: status === 'ACTIVE' ? { status, failedLoginCount: 0, lockedUntil: null } : { status },
       });
       await this.audit.executeIn(tx, { ...audit, entity: 'user', entityId: id });
+      await inTransaction?.(tx);
     });
   }
 
-  async softDelete(id: string, audit: StaffAuditSpec): Promise<void> {
+  async setUsername(id: string, username: string, audit: StaffAuditSpec): Promise<StaffRecord> {
+    try {
+      return await this.prisma.tx(async (tx) => {
+        await tx.user.updateMany({ where: { id, deletedAt: null }, data: { username } });
+        await this.audit.executeIn(tx, { ...audit, entity: 'user', entityId: id });
+        return toRecord(await tx.user.findFirstOrThrow({ where: { id }, select: STAFF_SELECT }));
+      });
+    } catch (error) {
+      return mapIntegrityError(error, {
+        unique: 'This username is already taken',
+        reference: 'The user does not exist',
+      });
+    }
+  }
+
+  async setPassword(
+    id: string,
+    passwordHash: string,
+    audit: StaffAuditSpec,
+    inTransaction?: (tx: TenantTransaction) => Promise<unknown>,
+  ): Promise<void> {
+    await this.prisma.tx(async (tx) => {
+      await tx.user.updateMany({
+        where: { id, deletedAt: null },
+        data: { passwordHash, mustChangePassword: true, failedLoginCount: 0, lockedUntil: null },
+      });
+      await this.audit.executeIn(tx, { ...audit, entity: 'user', entityId: id });
+      await inTransaction?.(tx);
+    });
+  }
+
+  async softDelete(
+    id: string,
+    audit: StaffAuditSpec,
+    inTransaction?: (tx: TenantTransaction) => Promise<unknown>,
+  ): Promise<void> {
     await this.prisma.tx(async (tx) => {
       await tx.user.updateMany({
         where: { id, deletedAt: null },
         data: { deletedAt: new Date(), status: 'DISABLED' },
       });
       await this.audit.executeIn(tx, { ...audit, entity: 'user', entityId: id });
+      await inTransaction?.(tx);
     });
   }
 }

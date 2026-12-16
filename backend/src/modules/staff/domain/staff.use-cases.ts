@@ -1,15 +1,20 @@
 import { Injectable } from '@nestjs/common';
 import {
+  AppError,
   ConflictError,
   ForbiddenError,
   NotFoundError,
   ValidationError,
 } from '../../../core/errors/app-error.js';
 import type { Actor } from '../../access/domain/actor.js';
-import { CountAuditEntriesByUserUseCase } from '../../audit/domain/record-audit.use-case.js';
+import {
+  CountAuditEntriesByUserUseCase,
+  RecordAuditUseCase,
+} from '../../audit/domain/record-audit.use-case.js';
 import {
   PrepareNewPasswordUseCase,
   RevokeUserSessionsUseCase,
+  VerifyUserPasswordUseCase,
 } from '../../auth/domain/password-use-cases.js';
 import { CountUserClientFootprintUseCase } from '../../clients/domain/clients.use-cases.js';
 import {
@@ -17,7 +22,10 @@ import {
   ListPositionsUseCase,
 } from '../../organization/domain/organization.use-cases.js';
 import { PositionRecord } from '../../organization/domain/organization.records.js';
+import { FindEmployeeForLoginUseCase } from '../../people/domain/people.use-cases.js';
 import { FindActiveUserIdsUseCase } from '../../user/domain/active-users.use-cases.js';
+import { normalizeUsername, usernameProblems } from '../../user/domain/username.js';
+import { CountUserWorksheetFootprintUseCase } from '../../worksheets/domain/worksheets.use-cases.js';
 import { NewStaff, StaffChanges, StaffListItem, StaffPage, StaffRecord } from './staff.records.js';
 import { StaffRepository } from './staff.repository.js';
 
@@ -97,7 +105,8 @@ export class ListAssignableStaffUseCase {
     {
       id: string;
       name: string;
-      employeeCode: string;
+      username: string;
+      employeeCode: string | null;
       positionId: string | null;
       positionName: string | null;
     }[]
@@ -113,6 +122,7 @@ export class ListAssignableStaffUseCase {
     return page.items.map((u) => ({
       id: u.id,
       name: u.name,
+      username: u.username,
       employeeCode: u.employeeCode,
       positionId: u.positionId,
       positionName: u.positionName,
@@ -137,8 +147,12 @@ function creatable(actor: Actor, positions: PositionRecord[]): PositionRecord[] 
 }
 
 export interface CreateStaffInput {
+  /** Optional when an employee is linked (default = its code, lower case); required otherwise. */
+  username?: string | null;
+  /** The People employee this login belongs to (optional). */
+  employeeId?: string | null;
   name: string;
-  email: string;
+  email: string | null;
   phone: string | null;
   address: string | null;
   dateOfBirth: string | null;
@@ -150,15 +164,6 @@ export interface CreateStaffInput {
 }
 
 @Injectable()
-export class PeekStaffCodeUseCase {
-  constructor(private readonly staff: StaffRepository) {}
-
-  async execute(): Promise<{ code: string }> {
-    return { code: await this.staff.peekNextCode() };
-  }
-}
-
-@Injectable()
 export class CreateStaffUseCase {
   constructor(
     private readonly staff: StaffRepository,
@@ -166,6 +171,7 @@ export class CreateStaffUseCase {
     private readonly listPositions: ListPositionsUseCase,
     private readonly activeIds: FindActiveUserIdsUseCase,
     private readonly preparePassword: PrepareNewPasswordUseCase,
+    private readonly findEmployee: FindEmployeeForLoginUseCase,
   ) {}
 
   /** `temporaryPassword` is only present when it was generated; it is shown ONCE and never stored. */
@@ -186,14 +192,37 @@ export class CreateStaffUseCase {
       throw new ValidationError('The manager must be an active staff member', 'UNKNOWN_REFERENCE');
     }
 
+    // The login's employee (optional) gives the default username: its code in lower case.
+    const employee = input.employeeId ? await this.findEmployee.execute(input.employeeId) : null;
+    if (input.employeeId && !employee?.active) {
+      throw new ValidationError(
+        'The employee does not exist or is no longer active',
+        'UNKNOWN_REFERENCE',
+      );
+    }
+    const username = normalizeUsername(input.username ?? employee?.code ?? '');
+    if (!username) {
+      throw new ValidationError(
+        'A username is required when no employee is linked',
+        'USERNAME_REQUIRED',
+      );
+    }
+    const problems = usernameProblems(username, employee?.code ?? null);
+    if (problems.length) {
+      throw new ValidationError(`Username: ${problems.join('; ')}.`, 'INVALID_USERNAME');
+    }
+
     const prepared = await this.preparePassword.execute({
       password: input.password,
       generate: input.generateTemporaryPassword,
+      username,
       email: input.email,
       name: input.name,
     });
 
     const record: NewStaff = {
+      username,
+      employeeId: employee?.id ?? null,
       name: input.name,
       email: input.email,
       phone: input.phone,
@@ -213,6 +242,8 @@ export class CreateStaffUseCase {
       userId: actor.userId,
       // Never the password, generated or not.
       changes: {
+        username,
+        employeeId: employee?.id ?? null,
         email: input.email,
         name: input.name,
         positionId: position.id,
@@ -302,13 +333,18 @@ export class SetStaffActiveUseCase {
     if (id === actor.userId) throw new ForbiddenError('You cannot deactivate yourself');
     if (user.active === active) return;
     // The status flip alone already kills sessions (the per-request check needs an ACTIVE user);
-    // revoking the sessions as well removes the refresh tokens so nothing can come back.
-    await this.staff.setStatus(id, active ? 'ACTIVE' : 'DISABLED', {
-      action: active ? 'user.reactivate' : 'user.deactivate',
-      userId: actor.userId,
-      changes: { employeeCode: user.employeeCode },
-    });
-    if (!active) await this.revokeSessions.execute(id, 'user_deactivated');
+    // revoking the sessions as well removes the refresh tokens so nothing can come back. Status,
+    // audit row and revoke are ONE transaction: a failure leaves all three unchanged.
+    await this.staff.setStatus(
+      id,
+      active ? 'ACTIVE' : 'DISABLED',
+      {
+        action: active ? 'user.reactivate' : 'user.deactivate',
+        userId: actor.userId,
+        changes: { username: user.username },
+      },
+      active ? undefined : (tx) => this.revokeSessions.executeIn(tx, id, 'user_deactivated'),
+    );
   }
 }
 
@@ -316,7 +352,7 @@ export class SetStaffActiveUseCase {
  * Delete only a row created by mistake. "History" = the person manages someone, created or is
  * assigned to a client, or appears in the audit log as an actor (logins included). Work sheets
  * will be added to this check when that module reaches the database. The SERVER decides: a
- * person with history gets 409 and must be deactivated instead. The employee code is never reused.
+ * person with history gets 409 and must be deactivated instead. The username is released.
  */
 @Injectable()
 export class DeleteStaffUseCase {
@@ -324,6 +360,7 @@ export class DeleteStaffUseCase {
     private readonly staff: StaffRepository,
     private readonly scope: StaffScope,
     private readonly clientFootprint: CountUserClientFootprintUseCase,
+    private readonly worksheetFootprint: CountUserWorksheetFootprintUseCase,
     private readonly auditFootprint: CountAuditEntriesByUserUseCase,
     private readonly revokeSessions: RevokeUserSessionsUseCase,
   ) {}
@@ -332,14 +369,16 @@ export class DeleteStaffUseCase {
     const user = await this.scope.assertManageable(actor, id);
     if (id === actor.userId) throw new ForbiddenError('You cannot delete yourself');
 
-    const [reports, clients, audit] = await Promise.all([
+    const [reports, clients, sheets, audit] = await Promise.all([
       this.staff.countReports(id),
       this.clientFootprint.execute(id),
+      this.worksheetFootprint.execute(id),
       this.auditFootprint.execute(id),
     ]);
     const reasons = [
       reports ? `manages ${reports} ${reports === 1 ? 'person' : 'people'}` : null,
       clients ? 'is linked to clients' : null,
+      sheets ? 'is on work sheets' : null,
       audit ? 'has recorded activity' : null,
     ].filter((r): r is string => r !== null);
     if (reasons.length) {
@@ -348,11 +387,149 @@ export class DeleteStaffUseCase {
         'HAS_HISTORY',
       );
     }
-    await this.staff.softDelete(id, {
-      action: 'user.delete',
-      userId: actor.userId,
-      changes: { employeeCode: user.employeeCode, email: user.email },
+    // Delete, audit row and session revoke are ONE transaction.
+    await this.staff.softDelete(
+      id,
+      {
+        action: 'user.delete',
+        userId: actor.userId,
+        changes: { username: user.username, email: user.email },
+      },
+      (tx) => this.revokeSessions.executeIn(tx, id, 'user_deleted'),
+    );
+  }
+}
+
+/**
+ * Who a holder of `users.reset_password` may reset: anyone in the tenant EXCEPT themselves and
+ * the people above them (their managers, directly or indirectly) and, unless they see everyone
+ * themselves, the Board/GM positions. Not tied to the reporting subtree, so HR can do it.
+ */
+@Injectable()
+export class PasswordResetScope {
+  constructor(private readonly staff: StaffRepository) {}
+
+  async excluded(actor: Actor): Promise<string[]> {
+    return [actor.userId, ...(await this.staff.managerChainIds(actor.userId))];
+  }
+
+  async assertResettable(actor: Actor, id: string): Promise<StaffRecord> {
+    const user = await this.staff.findById(id);
+    if (!user) throw new NotFoundError('User not found');
+    if (id === actor.userId) {
+      throw new ForbiddenError('Use "change password" to change your own password');
+    }
+    if ((await this.excluded(actor)).includes(id) || (user.seesAll && !actor.seesAll)) {
+      throw new ForbiddenError('You cannot reset the password of someone above you');
+    }
+    return user;
+  }
+}
+
+/** The people the caller may reset (Password Manager list). */
+@Injectable()
+export class ListResettableStaffUseCase {
+  constructor(
+    private readonly staff: StaffRepository,
+    private readonly scope: PasswordResetScope,
+  ) {}
+
+  async execute(
+    actor: Actor,
+    query: { q: string | null; active: boolean | null; page: number; pageSize: number },
+  ): Promise<StaffPage> {
+    return this.staff.list({
+      ...query,
+      scopeIds: null,
+      excludeIds: await this.scope.excluded(actor),
+      excludeSeesAll: !actor.seesAll,
     });
-    await this.revokeSessions.execute(id, 'user_deleted');
+  }
+}
+
+/**
+ * An admin changes someone's username (never their own here). Same "who may manage whom" rule as
+ * other edits; audited with before/after in the same transaction.
+ */
+@Injectable()
+export class ChangeStaffUsernameUseCase {
+  constructor(
+    private readonly staff: StaffRepository,
+    private readonly scope: StaffScope,
+  ) {}
+
+  async execute(actor: Actor, id: string, rawUsername: string): Promise<StaffRecord> {
+    const user = await this.scope.assertManageable(actor, id);
+    if (id === actor.userId) throw new ForbiddenError('You cannot change your own username');
+    const username = normalizeUsername(rawUsername);
+    const problems = usernameProblems(username, user.employeeCode);
+    if (problems.length) {
+      throw new ValidationError(`Username: ${problems.join('; ')}.`, 'INVALID_USERNAME');
+    }
+    if (username === user.username) return user;
+    return this.staff.setUsername(id, username, {
+      action: 'user.username.change',
+      userId: actor.userId,
+      changes: { before: user.username, after: username },
+    });
+  }
+}
+
+/**
+ * A holder of `users.reset_password` issues a new temporary password (see PasswordResetScope for
+ * who may be reset). The admin re-enters their own password first. The temporary password is
+ * generated by the server, returned ONCE and never stored or logged; the person must choose their
+ * own at next login (mustChangePassword) and every session of theirs ends now. No email is sent.
+ */
+@Injectable()
+export class ResetStaffPasswordUseCase {
+  constructor(
+    private readonly staff: StaffRepository,
+    private readonly scope: PasswordResetScope,
+    private readonly verifyPassword: VerifyUserPasswordUseCase,
+    private readonly preparePassword: PrepareNewPasswordUseCase,
+    private readonly revokeSessions: RevokeUserSessionsUseCase,
+    private readonly audit: RecordAuditUseCase,
+  ) {}
+
+  async execute(
+    actor: Actor,
+    id: string,
+    input: { currentPassword: string },
+  ): Promise<{ temporaryPassword: string }> {
+    const user = await this.scope.assertResettable(actor, id);
+    if (!user.active) throw new ConflictError('Reactivate the person first', 'USER_INACTIVE');
+
+    if (!(await this.verifyPassword.execute(actor.userId, input.currentPassword))) {
+      await this.audit.execute({
+        action: 'user.password.reset.denied',
+        entity: 'user',
+        entityId: id,
+        userId: actor.userId,
+        changes: { reason: 'wrong_password', username: user.username },
+      });
+      throw new AppError('INVALID_PASSWORD', 'Your password is incorrect', 403);
+    }
+
+    const prepared = await this.preparePassword.execute({
+      generate: true,
+      username: user.username,
+      email: user.email,
+      name: user.name,
+    });
+    // ONE transaction: new hash + mustChangePassword, the audit row and the revoke of every
+    // session. If any step fails, the old password and sessions stay exactly as they were.
+    await this.staff.setPassword(
+      id,
+      prepared.hash,
+      {
+        action: 'user.password.reset',
+        userId: actor.userId,
+        // Never the password itself.
+        changes: { username: user.username },
+      },
+      (tx) => this.revokeSessions.executeIn(tx, id, 'password_reset'),
+    );
+    return { temporaryPassword: prepared.plain };
   }
 }

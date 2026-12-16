@@ -22,7 +22,7 @@ import { StaffView, buildStaffView } from './staff-view';
   template: `
     @if (staff(); as s) {
       <div class="toolbar">
-        <a mat-stroked-button routerLink="/admin/users">
+        <a class="back-btn" mat-stroked-button routerLink="/admin/users">
           <mat-icon>arrow_back</mat-icon> Back to users
         </a>
         <button mat-flat-button type="button" (click)="print()">
@@ -38,10 +38,14 @@ import { StaffView, buildStaffView } from './staff-view';
 
         <table class="box">
           <tr>
-            <th>Employee code</th>
-            <td>{{ s.employeeCode }}</td>
+            <th>Username</th>
+            <td>{{ s.username }}</td>
             <th>Status</th>
             <td>{{ s.status }}</td>
+          </tr>
+          <tr>
+            <th>Employee code</th>
+            <td colspan="3">{{ s.employeeCode }}</td>
           </tr>
           <tr>
             <th>Name</th>

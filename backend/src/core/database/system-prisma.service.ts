@@ -8,8 +8,8 @@ import { BasePrismaClient } from './base-prisma-client.js';
  * tenant tables return nothing. Cross-tenant reads go only through SECURITY DEFINER functions
  * created by migrations (e.g. resolve_tenant_by_slug).
  *
- * Allowed only in the tenant module (resolving a tenant before one is known) and future
- * admin/system modules. Business modules must use PrismaService instead.
+ * Allowed only in the tenant module (resolving a tenant before one is known, tenant administration)
+ * and the platform module (global platform tables). Business modules must use PrismaService.
  */
 @Injectable()
 export class SystemPrismaService {

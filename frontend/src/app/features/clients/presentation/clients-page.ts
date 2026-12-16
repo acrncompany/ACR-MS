@@ -5,23 +5,19 @@ import { Router, RouterLink } from '@angular/router';
 import { ColDef } from 'ag-grid-community';
 import { SessionService } from '../../../core/auth/session.service';
 import { toApiError } from '../../../core/http/api-error';
-import { statusColumn, textColumn } from '../../../shared/ag-grid';
+import { iconActionsColumn, textColumn } from '../../../shared/ag-grid';
 import { DataPage, SummaryItem } from '../../../shared/components/data-page/data-page';
 import { FilterSelect } from '../../../shared/components/filter-select/filter-select';
 import { Client } from '../domain/client.models';
 import { ClientRepository } from '../domain/client.repository';
+import { clientTypeSvg } from './client-type-icon';
 
 interface Row {
   id: string;
   clientCode: string;
   name: string;
-  organisationTypeLabel: string;
-  pan: string;
-  gstin: string;
-  city: string;
-  laws: string;
-  team: string;
-  status: 'Active' | 'Inactive';
+  type: string;
+  kind: 'individual' | 'corporate';
 }
 
 /**
@@ -57,34 +53,40 @@ interface Row {
       <ng-container filters>
         <app-filter-select
           label="Status"
+          allLabel="All"
           [options]="statusOptions"
           [(value)]="status"
-          (valueChange)="onStatus()"
+          (valueChange)="onFilter()"
+        />
+        <app-filter-select
+          label="Type"
+          allLabel="All"
+          [options]="typeOptions"
+          [(value)]="type"
+          (valueChange)="onFilter()"
         />
       </ng-container>
     </app-data-page>
-  `,
-  styles: `
-    .new-client {
-      --mat-button-filled-container-shape: 0;
-      --mat-button-filled-container-height: 30px;
-      --mat-button-filled-horizontal-padding: 12px;
-      --mat-button-filled-container-color: var(--brand-deep);
-      --mat-button-filled-label-text-color: #ffffff;
-      --mat-button-filled-label-text-size: 13px;
-    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ClientsPage {
   private readonly router = inject(Router);
   private readonly repo = inject(ClientRepository);
-  protected readonly canCreate = inject(SessionService).can('clients.create');
+  private readonly session = inject(SessionService);
+  protected readonly canCreate = this.session.can('clients.create');
+  protected readonly canEdit = this.session.can('clients.edit');
 
   protected readonly status = signal('');
   protected readonly statusOptions = [
     { value: 'Active', label: 'Active' },
     { value: 'Inactive', label: 'Inactive' },
+  ];
+
+  protected readonly type = signal('');
+  protected readonly typeOptions = [
+    { value: 'corporate', label: 'Corporate' },
+    { value: 'individual', label: 'Individual' },
   ];
 
   private readonly items = signal<Client[]>([]);
@@ -104,13 +106,8 @@ export class ClientsPage {
       id: c.id,
       clientCode: c.clientCode,
       name: c.name,
-      organisationTypeLabel: c.organisationTypeLabel,
-      pan: c.pan,
-      gstin: c.gstin,
-      city: c.city,
-      laws: c.lawKeys.join(', '),
-      team: c.team.join(', '),
-      status: c.active ? 'Active' : 'Inactive',
+      kind: c.clientType,
+      type: c.clientType === 'individual' ? 'Individual' : 'Corporate',
     })),
   );
 
@@ -125,7 +122,7 @@ export class ClientsPage {
     this.load();
   }
 
-  protected onStatus(): void {
+  protected onFilter(): void {
     this.page.set(1);
     this.load();
   }
@@ -135,7 +132,13 @@ export class ClientsPage {
     this.error.set(null);
     const active = this.status() === '' ? null : this.status() === 'Active';
     this.repo
-      .list({ q: this.search, page: this.page(), pageSize: this.pageSize(), active })
+      .list({
+        q: this.search,
+        page: this.page(),
+        pageSize: this.pageSize(),
+        active,
+        clientType: this.type() === '' ? null : (this.type() as Client['clientType']),
+      })
       .subscribe({
         next: (result) => {
           this.items.set(result.items);
@@ -163,17 +166,31 @@ export class ClientsPage {
       sortable: false,
       cellStyle: { fontSize: '12px' },
     },
-    { ...textColumn<Row>('organisationTypeLabel', 'Type'), minWidth: 130, sortable: false },
-    { ...textColumn<Row>('pan', 'PAN'), sortable: false },
     {
-      ...textColumn<Row>('gstin', 'GSTIN', 2),
-      minWidth: 170,
+      ...textColumn<Row>('type', 'Type'),
+      minWidth: 150,
       sortable: false,
-      valueFormatter: (p) => p.value || '—',
+      cellRenderer: (p: { data?: Row; value: string }) => {
+        const cell = document.createElement('span');
+        cell.className = `type-cell type-cell--${p.data?.kind ?? 'corporate'}`;
+        const glyph = document.createElement('span');
+        glyph.style.display = 'inline-flex';
+        glyph.innerHTML = clientTypeSvg(p.data?.kind ?? 'corporate');
+        cell.append(glyph, p.value);
+        return cell;
+      },
     },
-    { ...textColumn<Row>('city', 'City'), sortable: false },
-    { ...textColumn<Row>('laws', 'Laws', 2), minWidth: 200, sortable: false },
-    { ...textColumn<Row>('team', 'Assigned team', 2), minWidth: 180, sortable: false },
-    { ...statusColumn<Row>('status'), sortable: false },
+    ...(this.canEdit
+      ? [
+          iconActionsColumn<Row>([
+            {
+              icon: 'edit',
+              emoji: '✏️',
+              title: 'Edit',
+              run: (row) => void this.router.navigate(['/masters/clients', row.id, 'edit']),
+            },
+          ]),
+        ]
+      : []),
   ];
 }

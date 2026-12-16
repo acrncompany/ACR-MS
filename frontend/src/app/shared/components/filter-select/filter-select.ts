@@ -48,9 +48,13 @@ export class FilterSelect {
   readonly label = input.required<string>();
   readonly options = input.required<FilterOption[]>();
   readonly value = model('');
+  /** When set, the button reads "Label: <allLabel>" while no value is picked (e.g. "Status: All"). */
+  readonly allLabel = input<string | null>(null);
 
   protected readonly text = computed(() => {
     const picked = this.options().find((o) => o.value === this.value());
-    return picked ? `${this.label()}: ${picked.label}` : this.label();
+    if (picked) return `${this.label()}: ${picked.label}`;
+    const all = this.allLabel();
+    return all ? `${this.label()}: ${all}` : this.label();
   });
 }

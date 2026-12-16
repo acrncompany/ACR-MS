@@ -4,6 +4,8 @@ import { AuthIdentity } from '../domain/auth.types.js';
 import { TokenIssuer } from '../domain/token-issuer.js';
 
 const ALGORITHM = 'HS256';
+/** Tenant tokens name their audience; platform tokens use another one (and another secret). */
+export const TENANT_TOKEN_AUDIENCE = 'acrms-tenant';
 
 @Injectable()
 export class JwtTokenIssuer extends TokenIssuer {
@@ -14,7 +16,7 @@ export class JwtTokenIssuer extends TokenIssuer {
   issue(identity: AuthIdentity): Promise<string> {
     return this.jwt.signAsync(
       { sub: identity.userId, tid: identity.tenantId, sid: identity.sessionId },
-      { algorithm: ALGORITHM },
+      { algorithm: ALGORITHM, audience: TENANT_TOKEN_AUDIENCE },
     );
   }
 
@@ -23,6 +25,7 @@ export class JwtTokenIssuer extends TokenIssuer {
       // The algorithm is pinned so a token cannot pick its own (e.g. "none").
       const payload = await this.jwt.verifyAsync<Record<string, unknown>>(token, {
         algorithms: [ALGORITHM],
+        audience: TENANT_TOKEN_AUDIENCE,
       });
       const { sub, tid, sid } = payload;
       if (typeof sub !== 'string' || typeof tid !== 'string' || typeof sid !== 'string') {

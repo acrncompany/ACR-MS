@@ -4,15 +4,16 @@ import {
   Client,
   ClientInput,
   ClientReferenceData,
+  ClientType,
   CredentialAuditEntry,
   CredentialKey,
-  RecurringRule,
-  TeamOption,
 } from './client.models';
 
 export interface ClientQuery extends PageQuery {
   /** null = both active and inactive. */
   active: boolean | null;
+  /** null = both kinds. */
+  clientType?: ClientType | null;
 }
 
 export abstract class ClientRepository {
@@ -28,8 +29,6 @@ export abstract class ClientRepository {
   abstract referenceData(): Observable<ClientReferenceData>;
   /** Preview of the code the next client gets (reserves nothing; the server issues it on save). */
   abstract nextCode(): Observable<string>;
-  /** Active staff who can be put on a client's assigned team (deactivated people are left out). */
-  abstract teamOptions(): Observable<TeamOption[]>;
 
   /**
    * The server issues `clientCode` from a per-tenant sequence in the same transaction as the
@@ -61,9 +60,6 @@ export abstract class ClientRepository {
     value: string,
     worksheetId: string | null,
   ): Observable<void>;
-
-  /** Not available against the backend yet (recurring work belongs to the work sheet module). */
-  abstract updateRecurring(clientId: string, rules: RecurringRule[]): Observable<void>;
 
   abstract credentialAudit(clientId: string): Observable<CredentialAuditEntry[]>;
 }

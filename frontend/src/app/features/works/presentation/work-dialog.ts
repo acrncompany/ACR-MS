@@ -1,3 +1,4 @@
+import { DialogActions } from '../../../shared/components/dialog-actions/dialog-actions';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -14,6 +15,7 @@ import { WorkRepository } from '../domain/work.repository';
 @Component({
   selector: 'app-work-dialog',
   imports: [
+    DialogActions,
     ReactiveFormsModule,
     MatButtonModule,
     MatDialogModule,
@@ -36,19 +38,8 @@ import { WorkRepository } from '../domain/work.repository';
           }
         </mat-form-field>
       </mat-dialog-content>
-      <mat-dialog-actions align="end">
-        <button mat-button type="button" mat-dialog-close>Cancel</button>
-        <button mat-flat-button type="submit" [disabled]="form.invalid">Save</button>
-      </mat-dialog-actions>
+      <app-dialog-actions [disabled]="form.invalid" />
     </form>
-  `,
-  styles: `
-    .fields {
-      display: flex;
-      flex-direction: column;
-      gap: 0.25rem;
-      width: min(28rem, 90vw);
-    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

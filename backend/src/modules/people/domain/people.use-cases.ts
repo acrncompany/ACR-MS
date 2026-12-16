@@ -10,7 +10,7 @@ import {
 } from '../../../core/storage/uploaded-file.js';
 import { TenantContext } from '../../../core/tenant/tenant-context.js';
 import type { Actor } from '../../access/domain/actor.js';
-import { PeopleRepository } from './people.repository.js';
+import { EmployeeForLogin, PeopleRepository } from './people.repository.js';
 import {
   AdditionalDocumentInfo,
   HrDepartmentRecord,
@@ -132,46 +132,18 @@ export class CreateHrDesignationUseCase {
 
 /** What a person points at, as the checks need it. */
 interface PersonLinks {
-  departmentId: string | null;
-  designationId: string | null;
   reportingManagerId: string | null;
 }
 
 /**
- * Checks the department, designation and reporting manager of a new or edited person and returns
- * the department the person ends up in (it follows the designation). A link the record already
- * has is accepted even if it has been deactivated since; a NEW link must be active.
+ * Checks the reporting manager of a new or edited person. A link the record already has is
+ * accepted even if it has been deactivated since; a NEW link must be active.
  */
 async function resolveLinks(
   people: PeopleRepository,
   input: NewPerson,
   current: PersonLinks | null,
-): Promise<string | null> {
-  let departmentId = input.departmentId;
-  if (input.designationId) {
-    const designation = await people.activeDesignationDepartment(input.designationId);
-    if (!designation) {
-      if (input.designationId !== current?.designationId) {
-        throw new ValidationError('Choose an active designation', 'UNKNOWN_REFERENCE');
-      }
-    } else {
-      // A designation belongs to one department: the person's department follows it.
-      if (departmentId && departmentId !== designation.departmentId) {
-        throw new ValidationError(
-          'The designation does not belong to the chosen department',
-          'DESIGNATION_DEPARTMENT_MISMATCH',
-        );
-      }
-      departmentId = designation.departmentId;
-    }
-  }
-  if (
-    departmentId &&
-    departmentId !== current?.departmentId &&
-    !(await people.activeDepartmentExists(departmentId))
-  ) {
-    throw new ValidationError('Choose an active department', 'UNKNOWN_REFERENCE');
-  }
+): Promise<void> {
   if (
     input.reportingManagerId &&
     input.reportingManagerId !== current?.reportingManagerId &&
@@ -182,15 +154,12 @@ async function resolveLinks(
       'UNKNOWN_REFERENCE',
     );
   }
-  return departmentId;
 }
 
 /** Names and references only: never bank, address or document details. */
-const auditChanges = (input: NewPerson, departmentId: string | null) => ({
+const auditChanges = (input: NewPerson) => ({
   firstName: input.firstName,
   lastName: input.lastName,
-  departmentId,
-  designationId: input.designationId,
   reportingManagerId: input.reportingManagerId,
   status: input.status,
 });
@@ -200,16 +169,66 @@ export class CreateHrPersonUseCase {
   constructor(private readonly people: PeopleRepository) {}
 
   async execute(actor: Actor, kind: PersonKind, input: NewPerson): Promise<HrPersonDetail> {
-    const departmentId = await resolveLinks(this.people, input, null);
-    return this.people.createPerson(
-      kind,
-      { ...input, departmentId },
-      {
-        action: kind === 'employee' ? 'hr.employee.create' : 'hr.article.create',
-        userId: actor.userId,
-        changes: auditChanges(input, departmentId),
-      },
-    );
+    await resolveLinks(this.people, input, null);
+    return this.people.createPerson(kind, input, {
+      action: `hr.${kind}.create`,
+      userId: actor.userId,
+      changes: auditChanges(input),
+    });
+  }
+}
+
+export interface BulkPersonItem {
+  row: number;
+  input: NewPerson;
+  /** Code of the reporting manager as typed in the sheet ('' = none). */
+  managerCode: string;
+}
+export interface BulkImportResult {
+  created: number;
+  errors: { row: number; message: string }[];
+}
+
+/** Creates many people one by one: a bad row is reported, it never blocks the good ones. */
+@Injectable()
+export class BulkCreateHrPeopleUseCase {
+  constructor(
+    private readonly people: PeopleRepository,
+    private readonly create: CreateHrPersonUseCase,
+  ) {}
+
+  async execute(
+    actor: Actor,
+    kind: PersonKind,
+    items: BulkPersonItem[],
+  ): Promise<BulkImportResult> {
+    const codes = [...new Set(items.map((i) => i.managerCode.toUpperCase()).filter(Boolean))];
+    const managers = await this.people.activeEmployeeIdsByCode(codes);
+    const errors: BulkImportResult['errors'] = [];
+    let created = 0;
+    for (const item of items) {
+      const code = item.managerCode.toUpperCase();
+      if (code && !managers.has(code)) {
+        errors.push({
+          row: item.row,
+          message: `Reporting manager ${item.managerCode} is not an active employee`,
+        });
+        continue;
+      }
+      try {
+        await this.create.execute(actor, kind, {
+          ...item.input,
+          reportingManagerId: code ? (managers.get(code) ?? null) : null,
+        });
+        created++;
+      } catch (error) {
+        errors.push({
+          row: item.row,
+          message: error instanceof Error ? error.message : 'Could not save',
+        });
+      }
+    }
+    return { created, errors };
   }
 }
 
@@ -229,17 +248,12 @@ export class UpdateHrPersonUseCase {
     if (kind === 'employee' && input.reportingManagerId === id) {
       throw new ValidationError('An employee cannot report to themselves', 'REPORTING_CYCLE');
     }
-    const departmentId = await resolveLinks(this.people, input, current);
-    return this.people.updatePerson(
-      kind,
-      id,
-      { ...input, departmentId },
-      {
-        action: kind === 'employee' ? 'hr.employee.update' : 'hr.article.update',
-        userId: actor.userId,
-        changes: auditChanges(input, departmentId),
-      },
-    );
+    await resolveLinks(this.people, input, current);
+    return this.people.updatePerson(kind, id, input, {
+      action: `hr.${kind}.update`,
+      userId: actor.userId,
+      changes: auditChanges(input),
+    });
   }
 }
 
@@ -260,7 +274,7 @@ export class DeleteHrPersonUseCase {
       throw new ForbiddenError('Deleting is disabled in production');
     }
     const keys = await this.people.hardDeletePerson(kind, id, {
-      action: kind === 'employee' ? 'hr.employee.delete' : 'hr.article.delete',
+      action: `hr.${kind}.delete`,
       userId: actor.userId,
       changes: { development: true },
     });
@@ -419,5 +433,18 @@ export class GetHrAdditionalDocumentUseCase {
     const data = file ? await this.storage.get(file.key) : null;
     if (!file || !data) throw new NotFoundError('No such file');
     return { fileName: file.fileName, mime: file.mime, data };
+  }
+}
+
+/**
+ * Public entry point for the staff module: the employee a login is linked to (users.employeeId).
+ * Null when there is no such non-deleted employee in the current tenant.
+ */
+@Injectable()
+export class FindEmployeeForLoginUseCase {
+  constructor(private readonly people: PeopleRepository) {}
+
+  execute(id: string): Promise<EmployeeForLogin | null> {
+    return this.people.findEmployeeForLogin(id);
   }
 }

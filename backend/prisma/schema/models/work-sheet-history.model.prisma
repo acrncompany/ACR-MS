@@ -1,0 +1,29 @@
+/// Append-only history of a work sheet (create, edits, stage actions, reassign, re-target,
+/// credential reveals). A trigger blocks UPDATE/DELETE/TRUNCATE and acrms_app has INSERT and
+/// SELECT only: corrections are new entries. Name and role are snapshots taken at that moment.
+model WorkSheetHistory {
+  id          String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId    String   @db.Uuid
+  workSheetId String   @db.Uuid
+  userId      String   @db.Uuid
+  userName    String
+  role        String
+  /// create | edit | action | reassign | retarget | credential (CHECK)
+  kind        String
+  label       String
+  fromStage   String?
+  toStage     String?
+  comment     String   @default("")
+  /// [{ label, from, to }]
+  changes     Json     @default("[]")
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  workSheet WorkSheet @relation(fields: [tenantId, workSheetId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  user      User      @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([tenantId])
+  @@index([tenantId, workSheetId, createdAt])
+  @@index([tenantId, userId])
+  @@map("work_sheet_history")
+}

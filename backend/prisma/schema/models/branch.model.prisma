@@ -30,6 +30,7 @@ model Branch {
   userAccess UserBranchAccess[]
   auditLogs  AuditLog[]
   clients    Client[]
+  workSheets WorkSheet[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, code], where: raw("\"deletedAt\" IS NULL"))

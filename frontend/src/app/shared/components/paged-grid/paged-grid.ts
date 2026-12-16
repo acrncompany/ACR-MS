@@ -26,7 +26,7 @@ export class PagedGrid {
   readonly quickFilter = input('');
   readonly getRowId = input<GetRowIdFunc>();
   readonly getRowClass = input<(params: RowClassParams) => string | undefined>();
-  /** Rows open something on click: shows a pointer cursor and a small zoom on hover. */
+  /** Rows open something on click: shows a pointer cursor (the hover colour comes from the grid theme). */
   readonly clickableRows = input(false);
   readonly rowClick = output<unknown>();
   /** Rows left after the quick filter, for the page's own counter. */

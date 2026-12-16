@@ -1,0 +1,24 @@
+/// Agents master (Masters tab "Agents"): the people or firms who refer work to the company from
+/// different fields. Chosen in the work sheet's Reference field. `code` (AGT-0001...) is
+/// permanent: issued once, never reused, never typed in. Created and edited, never deleted.
+model Agent {
+  id        String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  tenantId  String    @db.Uuid
+  code      String
+  name      String
+  address   String
+  phone     String
+  email     String?
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  createdBy String?   @db.Uuid
+  updatedAt DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt DateTime? @db.Timestamptz(3)
+
+  tenant     Tenant      @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  workSheets WorkSheet[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, code])
+  @@index([tenantId])
+  @@map("agents")
+}
