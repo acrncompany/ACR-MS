@@ -1,10 +1,14 @@
-/// Super admin of the platform app (platform.<domain>). GLOBAL: no tenantId, no RLS. Created only
-/// with `npm run platform:create-admin`; never seeded. Deactivated with isActive (no deletedAt).
+/// Super admin of the platform app (platform.<domain>). GLOBAL: no tenantId, no RLS. Created with
+/// `npm run platform:create-admin`, or by the global seed ONLY when SEED_PLATFORM_ADMIN=true
+/// (TESTING MODE). Deactivated with isActive (no deletedAt).
 model PlatformUser {
   id                 String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
   name               String
-  /// Always lowercase (CHECK constraint). Unique across the platform.
-  email              String    @unique
+  /// Sign-in name: lower case, 3-64 of a-z 0-9 . _ - (CHECK, no "@" so it never collides with
+  /// an email). Unique across the platform.
+  username           String    @unique
+  /// Optional contact; also accepted at sign-in. Always lowercase (CHECK). Unique when set.
+  email              String?   @unique
   passwordHash       String
   isActive           Boolean   @default(true)
   mustChangePassword Boolean   @default(false)

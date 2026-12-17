@@ -2,8 +2,10 @@ export interface StaffRecord {
   id: string;
   /** Sign-in name (lower case), unique per tenant. */
   username: string;
-  /** The linked People employee (optional), and its permanent code (ACR-0001). */
+  /** The linked People employee or CA/CMA article (optional, at most one). */
   employeeId: string | null;
+  articleId: string | null;
+  /** The linked person's permanent People code (ACR-0001), employee or article. */
   employeeCode: string | null;
   name: string;
   /** Optional contact address; never used to sign in. */
@@ -59,6 +61,7 @@ export interface StaffPage {
 export interface NewStaff {
   username: string;
   employeeId: string | null;
+  articleId: string | null;
   name: string;
   email: string | null;
   phone: string | null;

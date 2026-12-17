@@ -10,6 +10,7 @@ const USER_SELECT = {
   email: true,
   name: true,
   employee: { select: { code: true } },
+  article: { select: { code: true } },
   passwordHash: true,
   mustChangePassword: true,
   status: true,
@@ -18,11 +19,15 @@ const USER_SELECT = {
   lockedUntil: true,
 } as const;
 
-type UserRow = Omit<UserEntity, 'employeeCode'> & { employee: { code: string } | null };
+type UserRow = Omit<UserEntity, 'employeeCode'> & {
+  employee: { code: string } | null;
+  article: { code: string } | null;
+};
 
-const toEntity = ({ employee, ...row }: UserRow): UserEntity => ({
+/** `employeeCode` is the linked person's People code: an employee's or a CA/CMA article's. */
+const toEntity = ({ employee, article, ...row }: UserRow): UserEntity => ({
   ...row,
-  employeeCode: employee?.code ?? null,
+  employeeCode: employee?.code ?? article?.code ?? null,
 });
 
 const SUMMARY_SELECT = {
@@ -91,10 +96,14 @@ export class PrismaUserRepository extends UserRepository {
         username: true,
         positionId: true,
         employee: { select: { code: true } },
+        article: { select: { code: true } },
       },
       orderBy: { name: 'asc' },
     });
-    return rows.map(({ employee, ...row }) => ({ ...row, employeeCode: employee?.code ?? null }));
+    return rows.map(({ employee, article, ...row }) => ({
+      ...row,
+      employeeCode: employee?.code ?? article?.code ?? null,
+    }));
   }
 
   async findActiveIds(ids: string[]): Promise<string[]> {

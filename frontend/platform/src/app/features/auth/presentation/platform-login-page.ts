@@ -10,7 +10,7 @@ import { toApiError } from '../../../../../../src/app/core/http/api-error';
 import { AuthCard } from '../../../../../../src/app/shared/components/auth-card/auth-card';
 import { PlatformAuthService } from '../../../core/auth/platform-auth.service';
 
-/** Platform sign-in (email + password). One generic error for every failure. */
+/** Platform sign-in: username (or email, in the same field) + password. One generic error. */
 @Component({
   selector: 'app-platform-login-page',
   imports: [
@@ -26,10 +26,11 @@ import { PlatformAuthService } from '../../../core/auth/platform-auth.service';
       <p authSubtitle>Super admin sign-in. Tenants sign in on their own app, not here.</p>
       <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
         <mat-form-field appearance="outline">
-          <mat-label>Email</mat-label>
-          <input matInput type="email" formControlName="email" autocomplete="username" />
-          @if (form.controls.email.invalid && form.controls.email.touched) {
-            <mat-error>Enter your email</mat-error>
+          <mat-label>Username</mat-label>
+          <input matInput formControlName="username" autocomplete="username" />
+          <mat-hint>Your username or email</mat-hint>
+          @if (form.controls.username.invalid && form.controls.username.touched) {
+            <mat-error>Enter your username</mat-error>
           }
         </mat-form-field>
         <mat-form-field appearance="outline">
@@ -65,17 +66,17 @@ export class PlatformLoginPage {
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly form = inject(FormBuilder).nonNullable.group({
-    email: ['', [Validators.required, Validators.email]],
+    username: ['', [Validators.required, Validators.pattern(/\S/)]],
     password: ['', Validators.required],
   });
 
   protected submit(): void {
     this.form.markAllAsTouched();
     if (this.form.invalid || this.loading()) return;
-    const { email, password } = this.form.getRawValue();
+    const { username, password } = this.form.getRawValue();
     this.loading.set(true);
     this.error.set(null);
-    this.auth.login(email.trim(), password).subscribe({
+    this.auth.login(username.trim(), password).subscribe({
       next: () => void this.router.navigateByUrl('/'),
       error: (e: unknown) => {
         const error = toApiError(e);

@@ -6,12 +6,10 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { Router } from '@angular/router';
 import { toApiError } from '../../../../../../src/app/core/http/api-error';
+import { PasswordPolicyService } from '../../../../../../src/app/core/http/password-policy.service';
 import { AuthCard } from '../../../../../../src/app/shared/components/auth-card/auth-card';
 import { PlatformAuthService } from '../../../core/auth/platform-auth.service';
 import { PlatformSessionService } from '../../../core/auth/platform-session.service';
-
-/** Shown to help; the server enforces the real policy. */
-const MIN_LENGTH = 12;
 
 /** The platform user's own password: forced after creation/reset, or from the user menu. */
 @Component({
@@ -30,7 +28,7 @@ const MIN_LENGTH = 12;
         @if (forced()) {
           Choose your own password before you continue.
         } @else {
-          Change the password of {{ email() }}.
+          Change the password of {{ login() }}.
         }
       </p>
       <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
@@ -49,9 +47,9 @@ const MIN_LENGTH = 12;
         <mat-form-field appearance="outline">
           <mat-label>New password</mat-label>
           <input matInput type="password" formControlName="next" autocomplete="new-password" />
-          <mat-hint>12+ characters: upper, lower, digit, symbol</mat-hint>
+          <mat-hint>{{ passwordPolicy().hint }}</mat-hint>
           @if (form.controls.next.invalid && form.controls.next.touched) {
-            <mat-error>Use at least {{ minLength }} characters</mat-error>
+            <mat-error>Use at least {{ passwordPolicy().minLength }} characters</mat-error>
           }
         </mat-form-field>
         <mat-form-field appearance="outline">
@@ -83,15 +81,17 @@ export class PlatformChangePasswordPage {
   private readonly auth = inject(PlatformAuthService);
   private readonly session = inject(PlatformSessionService);
   private readonly router = inject(Router);
-  protected readonly minLength = MIN_LENGTH;
+  private readonly policies = inject(PasswordPolicyService);
+  /** The server's active policy (PASSWORD_POLICY): shown to help, the server decides. */
+  protected readonly passwordPolicy = this.policies.policy;
   protected readonly forced = () => this.session.user()?.mustChangePassword === true;
-  protected readonly email = () => this.session.user()?.email ?? '';
+  protected readonly login = () => this.session.user()?.username ?? '';
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly form = inject(FormBuilder).nonNullable.group(
     {
       current: ['', Validators.required],
-      next: ['', [Validators.required, Validators.minLength(MIN_LENGTH)]],
+      next: ['', [Validators.required, this.policies.minLengthValidator]],
       repeat: ['', Validators.required],
     },
     {
@@ -101,6 +101,8 @@ export class PlatformChangePasswordPage {
   );
 
   protected submit(): void {
+    // The policy may have loaded after the last keystroke.
+    this.form.controls.next.updateValueAndValidity();
     this.form.markAllAsTouched();
     if (this.form.invalid || this.saving()) return;
     const { current, next } = this.form.getRawValue();

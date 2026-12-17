@@ -12,6 +12,7 @@ import type { AuthIdentity } from '../domain/auth.types.js';
 import { LoginUseCase } from '../domain/login.use-case.js';
 import { LogoutAllUseCase, LogoutUseCase } from '../domain/logout.use-cases.js';
 import { MeResult, MeUseCase } from '../domain/me.use-case.js';
+import { describePasswordPolicy, type PasswordPolicyInfo } from '../domain/password-policy.js';
 import { ChangePasswordUseCase, ConfirmOwnPasswordUseCase } from '../domain/password-use-cases.js';
 import { RefreshUseCase } from '../domain/refresh.use-case.js';
 import {
@@ -176,6 +177,13 @@ export class AuthController {
     @Req() req: Request,
   ): Promise<void> {
     await this.acceptInvite.execute(body.token, body.password, clientContext(req));
+  }
+
+  /** Public: the active password policy (PASSWORD_POLICY), so the forms show the right rules. */
+  @Public()
+  @Get('password-policy')
+  passwordPolicy(): PasswordPolicyInfo {
+    return describePasswordPolicy();
   }
 
   @AllowWhilePasswordChangeRequired()

@@ -2,11 +2,13 @@ model User {
   id                 String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
   tenantId           String     @db.Uuid
   /// Sign-in name, unique per tenant among non-deleted users. Stored trimmed and lower case
-  /// (CHECK), so matching is case-insensitive. Default = the linked employee's code (acr-0002).
+  /// (CHECK), so matching is case-insensitive. Default = the linked person's code (acr-0002).
   username           String
-  /// The People record (employee) this login belongs to; optional (an employee needs no login, a
-  /// login needs no employee). At most one live login per employee.
+  /// The People record this login belongs to: an employee OR a CA/CMA article (CHECK: at most
+  /// one of the two); optional (a person needs no login, a login needs no person). At most one
+  /// live login per person.
   employeeId         String?    @db.Uuid
+  articleId          String?    @db.Uuid
   /// Optional contact address, never used to sign in. Lowercase (CHECK). Unique per tenant among
   /// non-deleted users when set.
   email              String?
@@ -35,6 +37,7 @@ model User {
 
   tenant               Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   employee             Employee?          @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
+  article              Article?           @relation(fields: [tenantId, articleId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
   position             OrgPosition?       @relation(fields: [tenantId, positionId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
   manager              User?              @relation("UserManager", fields: [tenantId, managerId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
   reports              User[]             @relation("UserManager")
@@ -54,6 +57,7 @@ model User {
   @@unique([tenantId, id])
   @@unique([tenantId, username], where: raw("\"deletedAt\" IS NULL"))
   @@unique([tenantId, employeeId], where: raw("\"deletedAt\" IS NULL"))
+  @@unique([tenantId, articleId], where: raw("\"deletedAt\" IS NULL"))
   @@unique([tenantId, email], where: raw("\"deletedAt\" IS NULL"))
   @@index([tenantId])
   @@index([tenantId, positionId])

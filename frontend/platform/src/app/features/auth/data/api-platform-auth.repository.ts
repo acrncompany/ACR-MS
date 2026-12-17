@@ -13,9 +13,12 @@ export class ApiPlatformAuthRepository extends PlatformAuthRepository {
   private readonly http = inject(HttpClient);
   private readonly base = `${inject(AppConfigService).config.api.baseUrl}/auth`;
 
-  login(email: string, password: string): Observable<PlatformSession> {
+  login(login: string, password: string): Observable<PlatformSession> {
     return this.http
-      .post<{ accessToken: string; user: PlatformUser }>(`${this.base}/login`, { email, password })
+      .post<{ accessToken: string; user: PlatformUser }>(`${this.base}/login`, {
+        username: login,
+        password,
+      })
       .pipe(map(({ accessToken, user }) => ({ accessToken, user })));
   }
 

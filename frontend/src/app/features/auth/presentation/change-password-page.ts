@@ -5,13 +5,11 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { Router } from '@angular/router';
+import { PasswordPolicyService } from '../../../core/http/password-policy.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import { SessionService } from '../../../core/auth/session.service';
 import { toApiError } from '../../../core/http/api-error';
 import { AuthCard } from '../../../shared/components/auth-card/auth-card';
-
-/** Same rules as the server (which is what actually enforces them): shown to help, not to decide. */
-const MIN_LENGTH = 12;
 
 /**
  * Shown to a user whose admin set a temporary password: they must choose their own before
@@ -52,9 +50,9 @@ const MIN_LENGTH = 12;
         <mat-form-field appearance="outline">
           <mat-label>New password</mat-label>
           <input matInput type="password" formControlName="next" autocomplete="new-password" />
-          <mat-hint>12+ characters: upper, lower, digit, symbol</mat-hint>
+          <mat-hint>{{ passwordPolicy().hint }}</mat-hint>
           @if (form.controls.next.invalid && form.controls.next.touched) {
-            <mat-error>Use at least {{ minLength }} characters</mat-error>
+            <mat-error>Use at least {{ passwordPolicy().minLength }} characters</mat-error>
           }
         </mat-form-field>
         <mat-form-field appearance="outline">
@@ -83,7 +81,9 @@ export class ChangePasswordPage {
   private readonly session = inject(SessionService);
   private readonly router = inject(Router);
 
-  protected readonly minLength = MIN_LENGTH;
+  private readonly policies = inject(PasswordPolicyService);
+  /** The server's active policy (PASSWORD_POLICY): shown to help, the server decides. */
+  protected readonly passwordPolicy = this.policies.policy;
   protected readonly forced = () => this.session.user()?.mustChangePassword === true;
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -91,7 +91,7 @@ export class ChangePasswordPage {
   protected readonly form = inject(FormBuilder).nonNullable.group(
     {
       current: ['', Validators.required],
-      next: ['', [Validators.required, Validators.minLength(MIN_LENGTH)]],
+      next: ['', [Validators.required, this.policies.minLengthValidator]],
       repeat: ['', Validators.required],
     },
     {
@@ -101,6 +101,8 @@ export class ChangePasswordPage {
   );
 
   protected submit(): void {
+    // The policy may have loaded after the last keystroke.
+    this.form.controls.next.updateValueAndValidity();
     this.form.markAllAsTouched();
     if (this.form.invalid || this.saving()) return;
     const { current, next } = this.form.getRawValue();

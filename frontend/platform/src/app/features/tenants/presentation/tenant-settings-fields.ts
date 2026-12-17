@@ -45,7 +45,9 @@ const MONTHS = [
       <mat-card appearance="outlined" class="card">
         <h2>Company</h2>
         <p class="hint">
-          @if (prefixLocked()) {
+          @if (!showPeoplePrefix()) {
+            New firms start with the default People code prefix.
+          } @else if (prefixLocked()) {
             The people code prefix is locked: people codes were issued.
           } @else {
             The people code prefix starts the People series (ACR gives ACR-0001).
@@ -60,13 +62,15 @@ const MONTHS = [
               <mat-error>Name is required</mat-error>
             }
           </mat-form-field>
-          <mat-form-field appearance="outline">
-            <mat-label>People code prefix</mat-label>
-            <input matInput formControlName="employeeCodePrefix" autocomplete="off" />
-            @if (form().controls.employeeCodePrefix.invalid) {
-              <mat-error>2 to 10 letters or digits</mat-error>
-            }
-          </mat-form-field>
+          @if (showPeoplePrefix()) {
+            <mat-form-field appearance="outline">
+              <mat-label>People code prefix</mat-label>
+              <input matInput formControlName="employeeCodePrefix" autocomplete="off" />
+              @if (form().controls.employeeCodePrefix.invalid) {
+                <mat-error>2 to 10 letters or digits</mat-error>
+              }
+            </mat-form-field>
+          }
           <mat-form-field appearance="outline" class="span-2">
             <mat-label>Legal name</mat-label>
             <input matInput formControlName="legalName" autocomplete="off" />
@@ -126,97 +130,103 @@ const MONTHS = [
         </div>
       </mat-card>
 
-      <mat-card appearance="outlined" class="card">
-        <h2>Locale and sessions</h2>
-        <p class="hint">
-          Empty idle sign-out: no idle sign-out. Empty minimum password length: the default (12).
-        </p>
-        <div class="grid">
-          <mat-form-field appearance="outline">
-            <mat-label>Time zone</mat-label>
-            <mat-select formControlName="timeZone">
-              @for (zone of timeZones(); track zone) {
-                <mat-option [value]="zone">{{ zone }}</mat-option>
+      @if (showLocale()) {
+        <mat-card appearance="outlined" class="card">
+          <h2>Locale and sessions</h2>
+          <p class="hint">
+            Empty idle sign-out: no idle sign-out. Empty minimum password length: the default (12).
+          </p>
+          <div class="grid">
+            <mat-form-field appearance="outline">
+              <mat-label>Time zone</mat-label>
+              <mat-select formControlName="timeZone">
+                @for (zone of timeZones(); track zone) {
+                  <mat-option [value]="zone">{{ zone }}</mat-option>
+                }
+              </mat-select>
+              @if (form().controls.timeZone.invalid) {
+                <mat-error>Choose a time zone</mat-error>
               }
-            </mat-select>
-            @if (form().controls.timeZone.invalid) {
-              <mat-error>Choose a time zone</mat-error>
-            }
-          </mat-form-field>
-          <mat-form-field appearance="outline">
-            <mat-label>Date format</mat-label>
-            <mat-select formControlName="dateFormat">
-              @for (format of reference().dateFormats; track format) {
-                <mat-option [value]="format">{{ format }}</mat-option>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Date format</mat-label>
+              <mat-select formControlName="dateFormat">
+                @for (format of reference().dateFormats; track format) {
+                  <mat-option [value]="format">{{ format }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Financial year starts</mat-label>
+              <mat-select formControlName="fyStartMonth">
+                @for (month of months; track month; let i = $index) {
+                  <mat-option [value]="i + 1">{{ month }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Default locale</mat-label>
+              <input matInput formControlName="defaultLocale" autocomplete="off" />
+              @if (form().controls.defaultLocale.invalid) {
+                <mat-error>Like en or en-IN</mat-error>
               }
-            </mat-select>
-          </mat-form-field>
-          <mat-form-field appearance="outline">
-            <mat-label>Financial year starts</mat-label>
-            <mat-select formControlName="fyStartMonth">
-              @for (month of months; track month; let i = $index) {
-                <mat-option [value]="i + 1">{{ month }}</mat-option>
-              }
-            </mat-select>
-          </mat-form-field>
-          <mat-form-field appearance="outline">
-            <mat-label>Default locale</mat-label>
-            <input matInput formControlName="defaultLocale" autocomplete="off" />
-            @if (form().controls.defaultLocale.invalid) {
-              <mat-error>Like en or en-IN</mat-error>
-            }
-          </mat-form-field>
-          <mat-form-field appearance="outline">
-            <mat-label>Idle sign-out (minutes)</mat-label>
-            <input matInput type="number" formControlName="idleTimeoutMinutes" />
-          </mat-form-field>
-          <mat-form-field appearance="outline">
-            <mat-label>Minimum password length</mat-label>
-            <input matInput type="number" formControlName="passwordMinLength" />
-          </mat-form-field>
-        </div>
-      </mat-card>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Idle sign-out (minutes)</mat-label>
+              <input matInput type="number" formControlName="idleTimeoutMinutes" />
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Minimum password length</mat-label>
+              <input matInput type="number" formControlName="passwordMinLength" />
+            </mat-form-field>
+          </div>
+        </mat-card>
+      }
 
-      <mat-card appearance="outlined" class="card">
-        <h2>Billing and limits</h2>
-        <div class="grid">
-          <mat-form-field appearance="outline">
-            <mat-label>Billing name</mat-label>
-            <input matInput formControlName="billingName" autocomplete="off" />
-          </mat-form-field>
-          <mat-form-field appearance="outline">
-            <mat-label>Billing email</mat-label>
-            <input matInput type="email" formControlName="billingEmail" autocomplete="off" />
-            @if (form().controls.billingEmail.invalid) {
-              <mat-error>Not a valid email</mat-error>
-            }
-          </mat-form-field>
-          <mat-form-field appearance="outline">
-            <mat-label>Billing phone</mat-label>
-            <input matInput formControlName="billingPhone" autocomplete="off" />
-          </mat-form-field>
-          <mat-form-field appearance="outline">
-            <mat-label>Max users</mat-label>
-            <input matInput type="number" formControlName="maxUsers" />
-          </mat-form-field>
-          <mat-form-field appearance="outline">
-            <mat-label>Max branches</mat-label>
-            <input matInput type="number" formControlName="maxBranches" />
-          </mat-form-field>
-          <mat-form-field appearance="outline">
-            <mat-label>Max storage (MB)</mat-label>
-            <input matInput type="number" formControlName="maxStorageMb" />
-          </mat-form-field>
-          <mat-form-field appearance="outline">
-            <mat-label>Primary colour</mat-label>
-            <input matInput formControlName="primaryColor" placeholder="#0b6e4f" />
-            @if (form().controls.primaryColor.invalid) {
-              <mat-error>#RRGGBB</mat-error>
-            }
-          </mat-form-field>
-        </div>
-        <p class="hint">Limits, modules and the password rule are stored; enforcement comes later.</p>
-      </mat-card>
+      @if (showBilling()) {
+        <mat-card appearance="outlined" class="card">
+          <h2>Billing and limits</h2>
+          <div class="grid">
+            <mat-form-field appearance="outline">
+              <mat-label>Billing name</mat-label>
+              <input matInput formControlName="billingName" autocomplete="off" />
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Billing email</mat-label>
+              <input matInput type="email" formControlName="billingEmail" autocomplete="off" />
+              @if (form().controls.billingEmail.invalid) {
+                <mat-error>Not a valid email</mat-error>
+              }
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Billing phone</mat-label>
+              <input matInput formControlName="billingPhone" autocomplete="off" />
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Max users</mat-label>
+              <input matInput type="number" formControlName="maxUsers" />
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Max branches</mat-label>
+              <input matInput type="number" formControlName="maxBranches" />
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Max storage (MB)</mat-label>
+              <input matInput type="number" formControlName="maxStorageMb" />
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Primary colour</mat-label>
+              <input matInput formControlName="primaryColor" placeholder="#0b6e4f" />
+              @if (form().controls.primaryColor.invalid) {
+                <mat-error>#RRGGBB</mat-error>
+              }
+            </mat-form-field>
+          </div>
+          <p class="hint">
+            Limits, modules and the password rule are stored; enforcement comes later.
+          </p>
+        </mat-card>
+      }
 
       <mat-card appearance="outlined" class="card">
         <h2>Modules</h2>
@@ -241,6 +251,15 @@ export class TenantSettingsFields {
   readonly form = input.required<SettingsForm>();
   readonly reference = input.required<PlatformReferenceData>();
   readonly prefixLocked = input(false);
+  /** The create page hides "Billing and limits" (left empty); the settings tab shows it. */
+  readonly showBilling = input(true);
+  /** The create page hides the People code prefix (the form's default is sent); settings shows it. */
+  readonly showPeoplePrefix = input(true);
+  /**
+   * The create page hides "Locale and sessions": the time zone follows the country, the rest keep
+   * the form's defaults (dd/MM/yyyy, April, en-IN, no idle sign-out, default password length).
+   */
+  readonly showLocale = input(true);
   protected readonly months = MONTHS;
 
   /**

@@ -1,6 +1,7 @@
 {
   "branding": {
     "productName": "ACR-MS Platform",
+    "brandLines": ["ACR-MS", "Platform"],
     "tagline": "Tenant administration",
     "logoUrl": "assets/logo.svg"
   },

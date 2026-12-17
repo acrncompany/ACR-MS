@@ -14,6 +14,10 @@ import { AppConfig } from '../../../core/config/app-config.js';
 import { UnauthorizedError } from '../../../core/errors/app-error.js';
 import { PLATFORM_API_BASE } from '../../../core/http/platform-route.js';
 import { ZodValidationPipe } from '../../../core/validation/zod-validation.pipe.js';
+import {
+  describePasswordPolicy,
+  type PasswordPolicyInfo,
+} from '../../auth/domain/password-policy.js';
 import { AuthThrottle } from '../../auth/presentation/auth-http.js';
 import { CsrfGuard } from '../../auth/presentation/guards.js';
 import {
@@ -44,7 +48,13 @@ interface AccessTokenBody {
   expiresIn: number;
 }
 
-type PlatformUserBody = { id: string; name: string; email: string; mustChangePassword: boolean };
+type PlatformUserBody = {
+  id: string;
+  name: string;
+  username: string;
+  email: string | null;
+  mustChangePassword: boolean;
+};
 
 /** Platform sign-in. The refresh token travels only in the httpOnly platform cookie. */
 @PlatformRoute()
@@ -116,6 +126,13 @@ export class PlatformAuthController {
     @Req() req: Request,
   ): Promise<void> {
     await this.changePassword.execute(auth, body, platformClient(req));
+  }
+
+  /** Public: the active password policy (PASSWORD_POLICY, shared with the tenant app). */
+  @PlatformPublic()
+  @Get('password-policy')
+  passwordPolicy(): PasswordPolicyInfo {
+    return describePasswordPolicy();
   }
 
   @AllowWhilePlatformPasswordChange()

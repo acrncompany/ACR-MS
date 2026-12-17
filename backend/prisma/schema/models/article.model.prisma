@@ -52,6 +52,8 @@ model Article {
   tenant              Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   reportingManager    Employee?        @relation("ArticleReporting", fields: [tenantId, reportingManagerId], references: [tenantId, id], onDelete: Restrict, onUpdate: Restrict)
   additionalDocuments PersonDocument[] @relation("ArticleDocuments")
+  /// The staff login linked to this article (users.articleId), if any.
+  users               User[]
 
   @@unique([tenantId, id])
   @@unique([tenantId, code])

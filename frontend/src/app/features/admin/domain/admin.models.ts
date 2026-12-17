@@ -53,8 +53,10 @@ export interface StaffMember {
   id: string;
   /** The sign-in name (lower case), unique per firm. Changed only through `changeUsername`. */
   username: string;
-  /** The linked People employee (optional) and its permanent code (ACR-0002). */
+  /** The linked People employee or CA/CMA article (optional, at most one). */
   employeeId: string | null;
+  articleId: string | null;
+  /** The linked person's permanent People code (ACR-0002), employee or article. */
   employeeCode: string | null;
   name: string;
   /** Contact only; never used to sign in. */
@@ -88,18 +90,22 @@ export interface StaffInput {
   name: string;
   email: string | null;
   phone: string | null;
-  address: string | null;
-  dateOfBirth: string | null;
-  dateOfJoining: string | null;
+  /** Adding a linked login: left out, the server takes them from the People record. */
+  address?: string | null;
+  dateOfBirth?: string | null;
+  dateOfJoining?: string | null;
   positionId: string;
-  managerId: string | null;
+  /** Adding as Board/GM: left out = the login of the person's People reporting manager. */
+  managerId?: string | null;
 }
 
 export interface NewStaffInput extends StaffInput {
-  /** Optional with an employee link (default: that employee's code in lower case). */
+  /** Optional with a person link (default: that person's code in lower case). */
   username?: string | null;
-  /** The People employee this login belongs to (optional; one login per employee). */
+  /** The People person this login belongs to (optional; one login per person): an employee OR a
+   * CA/CMA article. */
   employeeId?: string | null;
+  articleId?: string | null;
   /** An admin-chosen password, or generate a temporary one (shown once). */
   password?: string;
   generateTemporaryPassword?: boolean;
@@ -115,10 +121,22 @@ export interface AssignableStaff {
   positionName: string | null;
 }
 
-/** An active People employee a new login may be linked to. */
-export interface LinkableEmployee {
+/** The People kinds a login may be linked to: employees, CA articles, CMA articles. */
+export type LinkablePeopleKind = 'employee' | 'ca' | 'cma';
+
+export const LINKABLE_PEOPLE_KINDS: readonly { key: LinkablePeopleKind; label: string }[] = [
+  { key: 'employee', label: 'Employee' },
+  { key: 'ca', label: 'CA' },
+  { key: 'cma', label: 'CMA' },
+];
+
+/** An active People employee or article a new login may be linked to. */
+export interface LinkablePerson {
   id: string;
   name: string;
-  /** ACR-0002: the default username, in lower case. */
+  /** Permanent People code (ACR-0002). */
   code: string;
 }
+
+/** Active people per kind a new login may be linked to. */
+export type LinkablePeople = Record<LinkablePeopleKind, LinkablePerson[]>;

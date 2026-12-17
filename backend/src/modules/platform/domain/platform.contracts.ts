@@ -20,10 +20,17 @@ export interface PlatformAuthResult {
   refreshExpiresAt: Date;
 }
 
+/**
+ * Platform username: lower case, 3-64 of a-z 0-9 . _ - (same as the DB CHECK). No "@", so a
+ * sign-in value with "@" is always an email and one without is always a username.
+ */
+export const PLATFORM_USERNAME_PATTERN = /^[a-z0-9._-]{3,64}$/;
+
 export interface PlatformUserEntity {
   id: string;
   name: string;
-  email: string;
+  username: string;
+  email: string | null;
   passwordHash: string;
   isActive: boolean;
   mustChangePassword: boolean;
@@ -32,7 +39,8 @@ export interface PlatformUserEntity {
 }
 
 export abstract class PlatformUserRepository {
-  abstract findByEmail(email: string): Promise<PlatformUserEntity | null>;
+  /** Sign-in lookup: by email when `login` contains "@" (usernames never do), else by username. */
+  abstract findByLogin(login: string): Promise<PlatformUserEntity | null>;
   abstract findById(id: string): Promise<PlatformUserEntity | null>;
   abstract recordFailure(
     id: string,
@@ -41,9 +49,15 @@ export abstract class PlatformUserRepository {
   ): Promise<{ failedLogins: number; lockedNow: boolean }>;
   abstract recordSuccess(id: string, now: Date): Promise<void>;
   abstract setPassword(id: string, passwordHash: string, mustChange: boolean): Promise<void>;
-  /** Creates a platform user with its audit row in one transaction. Throws 409 on a used email. */
+  /** Creates a platform user with its audit row in one transaction. 409 on a used username/email. */
   abstract create(
-    user: { name: string; email: string; passwordHash: string; createdBy: string | null },
+    user: {
+      name: string;
+      username: string;
+      email: string | null;
+      passwordHash: string;
+      createdBy: string | null;
+    },
     audit: PlatformAuditEntry,
   ): Promise<{ id: string }>;
 }
@@ -91,7 +105,7 @@ export abstract class PlatformSessionRepository {
 }
 
 export interface PlatformAuditEntry {
-  /** Platform user; null for system actions (the bootstrap CLI) and unknown-email logins. */
+  /** Platform user; null for system actions (the bootstrap CLI, the seed) and unknown logins. */
   actorId: string | null;
   action: string;
   targetType: string;
@@ -109,7 +123,7 @@ export interface PlatformAuditRow {
   id: string;
   at: Date;
   action: string;
-  actor: { id: string; name: string; email: string } | null;
+  actor: { id: string; name: string; username: string; email: string | null } | null;
   targetType: string;
   targetId: string | null;
   reason: string | null;
@@ -149,7 +163,9 @@ export abstract class PlatformAuditRepository {
   /** The distinct actions recorded so far (the action filter). */
   abstract actions(): Promise<string[]>;
   /** Every platform user that may appear as an actor (the admin filter), active or not. */
-  abstract actors(): Promise<{ id: string; name: string; email: string; isActive: boolean }[]>;
+  abstract actors(): Promise<
+    { id: string; name: string; username: string; email: string | null; isActive: boolean }[]
+  >;
 }
 
 export abstract class PlatformTokenIssuer {

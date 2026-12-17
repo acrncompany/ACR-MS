@@ -50,6 +50,19 @@ $footer-height: 2.5rem;
       flex: none;
     }
   }
+
+  &__brand-lines {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.1;
+  }
+
+  &__brand-sub {
+    font: var(--mat-sys-label-large);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    opacity: 0.85;
+  }
 }
 
 .nav {

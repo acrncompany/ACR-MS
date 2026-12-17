@@ -2,7 +2,7 @@ export interface PlatformAuditEntry {
   id: string;
   at: string;
   action: string;
-  actor: { id: string; name: string; email: string } | null;
+  actor: { id: string; name: string; username: string; email: string | null } | null;
   tenant: { id: string; name: string; firmCode: string } | null;
   targetType: string;
   targetId: string | null;
@@ -29,5 +29,11 @@ export interface PlatformAuditResult {
 
 export interface PlatformAuditFilters {
   actions: string[];
-  admins: { id: string; name: string; email: string; isActive: boolean }[];
+  admins: {
+    id: string;
+    name: string;
+    username: string;
+    email: string | null;
+    isActive: boolean;
+  }[];
 }

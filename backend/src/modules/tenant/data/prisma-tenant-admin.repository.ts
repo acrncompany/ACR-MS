@@ -36,7 +36,6 @@ import { canSignIn, type TenantStatus } from '../domain/tenant-status.js';
 
 /** Long enough for a full provisioning (roles, permissions, org chart, lookups). */
 const PROVISION_TIMEOUT_MS = 30_000;
-const CODE_DIGITS = 4;
 
 interface ListRow {
   id: string;
@@ -285,22 +284,12 @@ export class PrismaTenantAdminRepository extends TenantAdminRepository {
             },
           });
 
-          // Counters first (every code kind at 0), then the tenant's own client format, if any.
-          // The people series takes its prefix from tenants.employeeCodePrefix.
+          // Counters (every code kind at 0). Code formats start at the built-in defaults (clients:
+          // CLI-); the tenant's admin changes them in Settings > Format Config. The people series
+          // takes its prefix from tenants.employeeCodePrefix.
           await tx.codeSequence.createMany({
             data: CODE_KINDS.map((kind) => ({ tenantId, kind, lastValue: 0 })),
           });
-          if (input.codePrefixes.client) {
-            await tx.codeFormat.create({
-              data: {
-                tenantId,
-                kind: 'client',
-                prefix: input.codePrefixes.client,
-                digits: CODE_DIGITS,
-                createdBy: platformUserId,
-              },
-            });
-          }
 
           const roleIds = await this.seedRoles(tx, tenantId);
           const positionIds = await this.seedOrgChart(tx, tenantId, roleIds);

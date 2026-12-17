@@ -6,14 +6,12 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { Router } from '@angular/router';
+import { PasswordPolicyService } from '../../../core/http/password-policy.service';
 import { toApiError } from '../../../core/http/api-error';
 import { AuthCard } from '../../../shared/components/auth-card/auth-card';
 import { rememberFirmId } from '../data/last-firm-id';
 import { InviteSummary } from '../domain/auth.models';
 import { AuthRepository } from '../domain/auth.repository';
-
-/** Same rule as the server (which is what actually enforces it): shown to help, not to decide. */
-const MIN_LENGTH = 12;
 
 /** The token is the URL fragment (/accept-invite#<token>), which browsers never send to a server. */
 function tokenFromFragment(): string | null {
@@ -69,9 +67,9 @@ type State = 'loading' | 'invalid' | 'ready' | 'done';
             <mat-form-field appearance="outline">
               <mat-label>Password</mat-label>
               <input matInput type="password" formControlName="next" autocomplete="new-password" />
-              <mat-hint>12+ characters: upper, lower, digit, symbol</mat-hint>
+              <mat-hint>{{ passwordPolicy().hint }}</mat-hint>
               @if (form.controls.next.invalid && form.controls.next.touched) {
-                <mat-error>Use at least {{ minLength }} characters</mat-error>
+                <mat-error>Use at least {{ passwordPolicy().minLength }} characters</mat-error>
               }
             </mat-form-field>
             <mat-form-field appearance="outline">
@@ -115,7 +113,9 @@ export class AcceptInvitePage implements OnInit {
   private readonly router = inject(Router);
   private token: string | null = null;
 
-  protected readonly minLength = MIN_LENGTH;
+  private readonly policies = inject(PasswordPolicyService);
+  /** The server's active policy (PASSWORD_POLICY): shown to help, the server decides. */
+  protected readonly passwordPolicy = this.policies.policy;
   protected readonly state = signal<State>('loading');
   protected readonly invite = signal<InviteSummary | null>(null);
   protected readonly saving = signal(false);
@@ -123,7 +123,7 @@ export class AcceptInvitePage implements OnInit {
 
   protected readonly form = inject(FormBuilder).nonNullable.group(
     {
-      next: ['', [Validators.required, Validators.minLength(MIN_LENGTH)]],
+      next: ['', [Validators.required, this.policies.minLengthValidator]],
       repeat: ['', Validators.required],
     },
     {
@@ -150,6 +150,8 @@ export class AcceptInvitePage implements OnInit {
   }
 
   protected submit(): void {
+    // The policy may have loaded after the last keystroke.
+    this.form.controls.next.updateValueAndValidity();
     this.form.markAllAsTouched();
     if (this.form.invalid || this.saving() || !this.token) return;
     this.saving.set(true);

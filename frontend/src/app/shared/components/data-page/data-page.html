@@ -50,10 +50,8 @@
 
 @if (errorMessage(); as message) {
   <p class="state state--error" role="alert">{{ message }}</p>
-} @else if (!loading() && serverSide() && total() === 0 && (showEmptyMessage() || search())) {
-  <p class="state" role="status">
-    {{ search() ? 'No records match your search.' : 'There are no records yet.' }}
-  </p>
+} @else if (!loading() && serverSide() && total() === 0 && search()) {
+  <p class="state" role="status">No records match your search.</p>
 }
 
 <app-paged-grid

@@ -31,6 +31,12 @@ describe('parseEnv', () => {
     );
   });
 
+  it('defaults PASSWORD_POLICY to strict and accepts only strict or relaxed', () => {
+    expect(parseEnv(valid).PASSWORD_POLICY).toBe('strict');
+    expect(parseEnv({ ...valid, PASSWORD_POLICY: 'relaxed' }).PASSWORD_POLICY).toBe('relaxed');
+    expect(() => parseEnv({ ...valid, PASSWORD_POLICY: 'off' })).toThrow(/PASSWORD_POLICY/);
+  });
+
   it('rejects a missing JWT secret (no fallback)', () => {
     const rest: Record<string, string | undefined> = { ...valid };
     delete rest['JWT_SECRET'];

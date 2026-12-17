@@ -117,7 +117,7 @@ export class AuditPage {
     this.items().map((r) => ({
       when: formatDateTime(r.at, this.locale),
       action: r.action,
-      admin: r.actor ? `${r.actor.name} (${r.actor.email})` : 'System',
+      admin: r.actor ? `${r.actor.name} (${r.actor.username})` : 'System',
       tenant: r.tenant ? `${r.tenant.firmCode} · ${r.tenant.name}` : '',
       target: r.targetId ? `${r.targetType} ${r.targetId}` : r.targetType,
       reason: r.reason,

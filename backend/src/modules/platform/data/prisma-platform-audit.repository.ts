@@ -20,7 +20,7 @@ const ROW_SELECT = {
   ip: true,
   before: true,
   after: true,
-  actor: { select: { id: true, name: true, email: true } },
+  actor: { select: { id: true, name: true, username: true, email: true } },
 } as const;
 
 type AuditData = Parameters<SystemPrismaService['client']['platformAuditLog']['create']>[0]['data'];
@@ -111,9 +111,11 @@ export class PrismaPlatformAuditRepository extends PlatformAuditRepository {
     return rows.map((r) => r.action);
   }
 
-  async actors(): Promise<{ id: string; name: string; email: string; isActive: boolean }[]> {
+  async actors(): Promise<
+    { id: string; name: string; username: string; email: string | null; isActive: boolean }[]
+  > {
     return this.system.client.platformUser.findMany({
-      select: { id: true, name: true, email: true, isActive: true },
+      select: { id: true, name: true, username: true, email: true, isActive: true },
       orderBy: { name: 'asc' },
     });
   }

@@ -2,6 +2,8 @@
 export interface AppConfig {
   branding: {
     productName: string;
+    /** Optional sidebar brand split over two lines, e.g. ["ACR-MS", "Platform"]; default productName. */
+    brandLines?: [string, string];
     tagline: string;
     logoUrl: string;
     /** Short selling points shown on the login page. */

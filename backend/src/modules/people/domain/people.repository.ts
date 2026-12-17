@@ -17,17 +17,29 @@ import {
   PersonKind,
 } from './people.records.js';
 
-/** What a login (users.employeeId) needs to know about an employee. */
+/** What a login (users.employeeId / users.articleId) needs to know about its person. */
 export interface EmployeeForLogin {
   id: string;
   code: string;
   name: string;
   active: boolean;
+  /** Profile data copied onto a new login (ISO YYYY-MM-DD dates, one-line address). */
+  dateOfBirth: string | null;
+  dateOfJoining: string | null;
+  address: string | null;
+  /** The person's People reporting manager (an employee), if any. */
+  reportingManagerId: string | null;
 }
 
 export abstract class PeopleRepository {
-  /** A non-deleted employee (current tenant), for linking a login to it. */
-  abstract findEmployeeForLogin(id: string): Promise<EmployeeForLogin | null>;
+  /**
+   * A non-deleted employee (`employee`) or CA/CMA article (`article`, either category) of the
+   * current tenant, for linking a login to it.
+   */
+  abstract findPersonForLogin(
+    table: 'employee' | 'article',
+    id: string,
+  ): Promise<EmployeeForLogin | null>;
   abstract listDepartments(query: PeopleQuery): Promise<PeoplePage<HrDepartmentRecord>>;
   abstract listDesignations(query: PeopleQuery): Promise<PeoplePage<HrDesignationRecord>>;
   abstract listPeople(kind: PersonKind, query: PeopleQuery): Promise<PeoplePage<HrPersonRecord>>;
@@ -38,6 +50,8 @@ export abstract class PeopleRepository {
   abstract designationOptions(): Promise<HrOption[]>;
   /** Active employees (the possible reporting managers). */
   abstract employeeOptions(): Promise<HrOption[]>;
+  /** Active CA (`article`) or CMA (`cma`) articles, e.g. to link a login to one. */
+  abstract articleOptions(kind: 'article' | 'cma'): Promise<HrOption[]>;
 
   /** Previews of the code the next create will get (reserves nothing). */
   abstract peekDepartmentCode(): Promise<string>;

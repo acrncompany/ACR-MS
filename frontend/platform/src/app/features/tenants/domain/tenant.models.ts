@@ -64,7 +64,6 @@ export interface CreateTenantInput extends TenantSettings {
   status: 'TRIAL' | 'ACTIVE';
   countryCode: string;
   currencyCode: string;
-  codePrefixes: { client: string | null };
   branch: {
     code: string;
     name: string;
@@ -141,7 +140,7 @@ export interface PlatformAuditRow {
   id: string;
   at: string;
   action: string;
-  actor: { id: string; name: string; email: string } | null;
+  actor: { id: string; name: string; username: string; email: string | null } | null;
   targetType: string;
   targetId: string | null;
   reason: string | null;

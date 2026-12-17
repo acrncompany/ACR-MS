@@ -48,9 +48,11 @@ const datesMessage = {
 
 export const createStaffSchema = z
   .object({
-    /** Optional when `employeeId` is given (default = that employee's code, lower case). */
+    /** Optional when a person is linked (default = that person's code, lower case). */
     username: z.preprocess(emptyToNull, username.nullable()).optional(),
+    /** The People person of this login: an employee OR a CA/CMA article (at most one). */
     employeeId: uuid.nullable().optional(),
+    articleId: uuid.nullable().optional(),
     name,
     email: email.default(null),
     phone: phone.default(null),
@@ -64,7 +66,11 @@ export const createStaffSchema = z
     generateTemporaryPassword: z.boolean().optional(),
   })
   .strict()
-  .refine(datesAreSane, datesMessage);
+  .refine(datesAreSane, datesMessage)
+  .refine((v) => !(v.employeeId && v.articleId), {
+    message: 'Link the login to an employee or an article, not both',
+    path: ['articleId'],
+  });
 
 /** Username (own endpoint), employee link, id and status are not editable here: unknown keys are rejected. */
 export const updateStaffSchema = z

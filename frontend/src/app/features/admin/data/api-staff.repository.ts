@@ -1,11 +1,12 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, catchError, map, of } from 'rxjs';
+import { Observable, catchError, forkJoin, map, of } from 'rxjs';
 import { AppConfigService } from '../../../core/config/app-config.service';
 import { Page } from '../../../core/http/page';
 import {
   AssignableStaff,
-  LinkableEmployee,
+  LinkablePeople,
+  LinkablePerson,
   NewStaffInput,
   StaffInput,
   StaffMember,
@@ -47,11 +48,14 @@ export class ApiStaffRepository extends StaffRepository {
       .pipe(map((r) => r.positionIds));
   }
 
-  linkableEmployees(): Observable<LinkableEmployee[]> {
+  linkablePeople(): Observable<LinkablePeople | null> {
     // The People options need hr.view: without it there is simply nothing to link.
-    return this.http
-      .get<LinkableEmployee[]>(`${this.config.config.api.baseUrl}/hr/employees/options`)
-      .pipe(catchError(() => of([])));
+    const hr = `${this.config.config.api.baseUrl}/hr`;
+    return forkJoin({
+      employee: this.http.get<LinkablePerson[]>(`${hr}/employees/options`),
+      ca: this.http.get<LinkablePerson[]>(`${hr}/articles/options`),
+      cma: this.http.get<LinkablePerson[]>(`${hr}/cma/options`),
+    }).pipe(catchError(() => of(null)));
   }
 
   create(input: NewStaffInput): Observable<CreatedStaff> {

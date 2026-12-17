@@ -56,8 +56,6 @@ export interface ProvisionTenantInput extends TenantSettingsInput {
   status: Extract<TenantStatus, 'TRIAL' | 'ACTIVE'>;
   countryCode: string;
   currencyCode: string;
-  /** null = the built-in default (clients: CLI-). */
-  codePrefixes: { client: string | null };
   branch: {
     code: string;
     name: string;

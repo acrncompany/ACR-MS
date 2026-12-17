@@ -35,8 +35,9 @@ const optUpper = (pattern: RegExp, message: string) =>
     .transform((value) => (value ? value : null))
     .refine((value) => value === null || pattern.test(value), message);
 
+/** `username` = the platform username OR the email (one "Username" field). */
 export const platformLoginSchema = z
-  .object({ email: z.email(), password: z.string().min(1) })
+  .object({ username: z.string().trim().min(1).max(254), password: z.string().min(1) })
   .strict();
 export type PlatformLoginDto = z.infer<typeof platformLoginSchema>;
 
@@ -124,15 +125,6 @@ export const createTenantSchema = z
     status: z.enum(['TRIAL', 'ACTIVE']),
     countryCode: z.string().regex(/^[A-Z]{2}$/),
     currencyCode: z.string().regex(/^[A-Z]{3}$/),
-    codePrefixes: z
-      .object({
-        client: optUpper(
-          /^[A-Z0-9_-]{1,10}$/,
-          'Prefix: up to 10 capital letters, digits, "-" or "_"',
-        ),
-      })
-      .strict()
-      .default({ client: null }),
     branch: z
       .object({
         code: z

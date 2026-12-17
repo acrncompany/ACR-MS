@@ -350,6 +350,13 @@ export class PeopleController {
     return this.listPeople.execute('article', query);
   }
 
+  /** Active CA articles (e.g. to link a staff login to one). */
+  @RequirePermission('hr.view')
+  @Get('articles/options')
+  articleOptions() {
+    return this.options.articles('article');
+  }
+
   @RequirePermission('hr.create')
   @Get('articles/next-code')
   articleCode() {
@@ -443,6 +450,13 @@ export class PeopleController {
   @Get('cma')
   cmaList(@Query(listQuery) query: ListPeopleQuery) {
     return this.listPeople.execute('cma', query);
+  }
+
+  /** Active CMA articles (e.g. to link a staff login to one). */
+  @RequirePermission('hr.view')
+  @Get('cma/options')
+  cmaOptions() {
+    return this.options.articles('cma');
   }
 
   @RequirePermission('hr.create')

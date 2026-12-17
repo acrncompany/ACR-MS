@@ -15,7 +15,7 @@ import { Observable, forkJoin, switchMap } from 'rxjs';
 import { SessionService } from '../../../core/auth/session.service';
 import { AppConfigService } from '../../../core/config/app-config.service';
 import { toApiError } from '../../../core/http/api-error';
-import { actionsColumn, statusColumn, textColumn } from '../../../shared/ag-grid';
+import { iconActionsColumn, statusColumn, textColumn } from '../../../shared/ag-grid';
 import { DataPage, SummaryItem } from '../../../shared/components/data-page/data-page';
 import { FilterSelect } from '../../../shared/components/filter-select/filter-select';
 import { AssignableStaff, Position, StaffMember } from '../domain/admin.models';
@@ -167,29 +167,32 @@ export class UsersPage {
     { ...textColumn<UserRow>('manager', 'Reports to'), sortable: false },
     { ...statusColumn<UserRow>('status'), sortable: false },
     {
-      ...actionsColumn<UserRow>([
-        { label: () => 'View', run: (row) => this.view(row.user) },
+      ...iconActionsColumn<UserRow>([
+        { icon: 'visibility', title: 'View', run: (row) => this.view(row.user) },
         {
-          label: () => 'Edit',
+          icon: 'edit',
+          title: 'Edit',
           run: (row) => this.edit(row.user),
           visible: (row) => this.canEdit && row.user.canManage === true,
         },
         {
-          label: (row) => (row.user.active ? 'Deactivate' : 'Reactivate'),
-          visible: (row) => this.canDeactivate && row.user.canManage === true,
+          icon: 'person_off',
+          danger: true,
+          title: 'Deactivate',
+          visible: (row) => this.canDeactivate && row.user.canManage === true && row.user.active,
           run: (row) => this.toggleActive(row.user),
         },
         {
-          // The SERVER decides whether the delete is allowed: a person with history answers 409
-          // with a message, and must be deactivated instead.
-          label: () => 'Delete',
-          visible: (row) => this.canDeactivate && row.user.canManage === true,
-          run: (row) => this.remove(row.user),
+          icon: 'how_to_reg',
+          title: 'Reactivate',
+          visible: (row) => this.canDeactivate && row.user.canManage === true && !row.user.active,
+          run: (row) => this.toggleActive(row.user),
         },
       ]),
-      minWidth: 300,
-      flex: 2,
-      sortable: false,
+      // Up to three icons (View, Edit, Deactivate or Reactivate).
+      width: 120,
+      minWidth: 120,
+      maxWidth: 120,
     },
   ]);
 
@@ -234,14 +237,14 @@ export class UsersPage {
           this.snackBar.open('You cannot create users in any position.', 'OK', { duration: 5000 });
           return;
         }
-        forkJoin([this.staff.assignable(), this.staff.linkableEmployees()]).subscribe({
-          next: ([managers, employees]) =>
+        forkJoin([this.staff.assignable(), this.staff.linkablePeople()]).subscribe({
+          next: ([managers, people]) =>
             this.open(
               {
                 title: 'Add user',
                 positions: creatable,
                 managers,
-                employees,
+                people,
                 canMove: this.canMove(),
               },
               (r) => this.create(r),
@@ -262,7 +265,7 @@ export class UsersPage {
             title: 'Edit user',
             positions: this.positions,
             managers: withCurrent,
-            employees: [],
+            people: null,
             user,
             canMove: this.canMove(),
           },
@@ -359,19 +362,6 @@ export class UsersPage {
       .subscribe(
         (ok?: boolean) => ok && this.apply(this.staff.setActive(user.id, !deactivating), 'Saved'),
       );
-  }
-
-  private remove(user: StaffMember): void {
-    this.dialog
-      .open(ConfirmDialog, {
-        data: {
-          title: `Delete ${user.name}?`,
-          message: `Only for a record created by mistake. If ${user.name} has any history the server refuses and you can deactivate them instead. Their username ${user.username} becomes free again.`,
-          confirmLabel: 'Delete',
-        },
-      })
-      .afterClosed()
-      .subscribe((ok?: boolean) => ok && this.apply(this.staff.delete(user.id), 'Deleted'));
   }
 
   private apply(change: Observable<unknown>, done: string): void {

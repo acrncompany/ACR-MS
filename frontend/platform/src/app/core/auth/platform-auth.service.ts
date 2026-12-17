@@ -50,8 +50,8 @@ export class PlatformAuthService implements OnDestroy {
     if (session) this.session.start(session);
   }
 
-  login(email: string, password: string): Observable<void> {
-    return this.repo.login(email, password).pipe(
+  login(login: string, password: string): Observable<void> {
+    return this.repo.login(login, password).pipe(
       tap((session) => this.session.start(session)),
       map(() => undefined),
     );

@@ -23,7 +23,7 @@ export function usernameProblems(username: string, linkedEmployeeCode: string | 
     problems.push('use 3 to 64 characters: letters, digits, dot, underscore, hyphen or @');
   }
   if (CODE_LIKE.test(username) && username !== linkedEmployeeCode?.toLowerCase()) {
-    problems.push('a name shaped like an employee code is only allowed for that employee');
+    problems.push('a name shaped like a People code is only allowed for that person');
   }
   return problems;
 }

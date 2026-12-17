@@ -56,12 +56,17 @@ services:
   #   docker compose run --rm migrate                                 # prisma migrate deploy
   #   docker compose run --rm migrate npx prisma migrate status
   #   docker compose run --rm migrate node dist/cli/seed-global.js    # global reference seed
+  # backend/.env is passed (optional file) for PASSWORD_POLICY and the TESTING-MODE
+  # SEED_PLATFORM_ADMIN* variables of the seed; MIGRATION_DATABASE_URL below always wins.
   migrate:
     profiles: ["tools"]
     build:
       context: ./backend
       target: migrate
     image: acrms-migrate:latest
+    env_file:
+      - path: ./backend/.env
+        required: false
     environment:
       MIGRATION_DATABASE_URL: postgresql://${DB_USER}:${DB_PASSWORD}@postgres:5432/${DB_NAME}?schema=public
     depends_on:

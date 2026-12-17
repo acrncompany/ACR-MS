@@ -83,6 +83,11 @@ export class ListHrOptionsUseCase {
   employees(): Promise<HrOption[]> {
     return this.people.employeeOptions();
   }
+
+  /** Active CA (`article`) or CMA (`cma`) articles. */
+  articles(kind: 'article' | 'cma'): Promise<HrOption[]> {
+    return this.people.articleOptions(kind);
+  }
 }
 
 /** Previews for the "add" forms. The real code is issued when the row is saved. */
@@ -437,14 +442,18 @@ export class GetHrAdditionalDocumentUseCase {
 }
 
 /**
- * Public entry point for the staff module: the employee a login is linked to (users.employeeId).
- * Null when there is no such non-deleted employee in the current tenant.
+ * Public entry point for the staff module: the person a login is linked to (users.employeeId,
+ * or users.articleId for a CA/CMA article). Null when there is no such non-deleted person in the
+ * current tenant.
  */
 @Injectable()
 export class FindEmployeeForLoginUseCase {
   constructor(private readonly people: PeopleRepository) {}
 
-  execute(id: string): Promise<EmployeeForLogin | null> {
-    return this.people.findEmployeeForLogin(id);
+  execute(
+    id: string,
+    table: 'employee' | 'article' = 'employee',
+  ): Promise<EmployeeForLogin | null> {
+    return this.people.findPersonForLogin(table, id);
   }
 }

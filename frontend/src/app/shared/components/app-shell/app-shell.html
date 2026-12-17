@@ -13,7 +13,14 @@
       <div class="sidebar__brand">
         <img [src]="branding.logoUrl" [alt]="branding.productName" />
         @if (!rail()) {
-          <span>{{ branding.productName }}</span>
+          @if (branding.brandLines; as lines) {
+            <span class="sidebar__brand-lines">
+              <span>{{ lines[0] }}</span>
+              <span class="sidebar__brand-sub">{{ lines[1] }}</span>
+            </span>
+          } @else {
+            <span>{{ branding.productName }}</span>
+          }
         }
       </div>
 

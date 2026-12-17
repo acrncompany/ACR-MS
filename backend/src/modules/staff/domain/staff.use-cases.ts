@@ -147,10 +147,11 @@ function creatable(actor: Actor, positions: PositionRecord[]): PositionRecord[] 
 }
 
 export interface CreateStaffInput {
-  /** Optional when an employee is linked (default = its code, lower case); required otherwise. */
+  /** Optional when a person is linked (default = its code, lower case); required otherwise. */
   username?: string | null;
-  /** The People employee this login belongs to (optional). */
+  /** The People person this login belongs to (optional): an employee OR a CA/CMA article. */
   employeeId?: string | null;
+  articleId?: string | null;
   name: string;
   email: string | null;
   phone: string | null;
@@ -186,28 +187,47 @@ export class CreateStaffUseCase {
       throw new ForbiddenError('You can only create users in the position directly below yours');
     }
 
-    // New people report to the creator; only Board/GM may choose another manager.
-    const managerId = actor.seesAll ? (input.managerId ?? null) : actor.userId;
+    // The login's person (optional: an employee OR a CA/CMA article) gives the default
+    // username: its code in lower case.
+    if (input.employeeId && input.articleId) {
+      throw new ValidationError('Link the login to an employee or an article, not both');
+    }
+    const person = input.employeeId
+      ? await this.findEmployee.execute(input.employeeId, 'employee')
+      : input.articleId
+        ? await this.findEmployee.execute(input.articleId, 'article')
+        : null;
+    if ((input.employeeId || input.articleId) && !person?.active) {
+      throw new ValidationError(
+        'The person does not exist or is no longer active',
+        'UNKNOWN_REFERENCE',
+      );
+    }
+    // New people report to the creator; only Board/GM may choose another manager. When Board/GM
+    // give none, the login of the person's People reporting manager is used (if it has one).
+    let managerId: string | null = actor.userId;
+    if (actor.seesAll) {
+      managerId =
+        input.managerId !== undefined
+          ? input.managerId
+          : person?.reportingManagerId
+            ? await this.staff.findActiveIdByEmployee(person.reportingManagerId)
+            : null;
+    }
     if (managerId && !(await this.activeIds.execute([managerId])).length) {
       throw new ValidationError('The manager must be an active staff member', 'UNKNOWN_REFERENCE');
     }
 
-    // The login's employee (optional) gives the default username: its code in lower case.
-    const employee = input.employeeId ? await this.findEmployee.execute(input.employeeId) : null;
-    if (input.employeeId && !employee?.active) {
-      throw new ValidationError(
-        'The employee does not exist or is no longer active',
-        'UNKNOWN_REFERENCE',
-      );
-    }
-    const username = normalizeUsername(input.username ?? employee?.code ?? '');
+    const employeeId = input.employeeId ? (person?.id ?? null) : null;
+    const articleId = input.articleId ? (person?.id ?? null) : null;
+    const username = normalizeUsername(input.username ?? person?.code ?? '');
     if (!username) {
       throw new ValidationError(
-        'A username is required when no employee is linked',
+        'A username is required when no person is linked',
         'USERNAME_REQUIRED',
       );
     }
-    const problems = usernameProblems(username, employee?.code ?? null);
+    const problems = usernameProblems(username, person?.code ?? null);
     if (problems.length) {
       throw new ValidationError(`Username: ${problems.join('; ')}.`, 'INVALID_USERNAME');
     }
@@ -222,13 +242,15 @@ export class CreateStaffUseCase {
 
     const record: NewStaff = {
       username,
-      employeeId: employee?.id ?? null,
+      employeeId,
+      articleId,
       name: input.name,
       email: input.email,
       phone: input.phone,
-      address: input.address,
-      dateOfBirth: input.dateOfBirth,
-      dateOfJoining: input.dateOfJoining,
+      // Not typed in the dialog any more: taken from the linked People record when not given.
+      address: input.address ?? person?.address ?? null,
+      dateOfBirth: input.dateOfBirth ?? person?.dateOfBirth ?? null,
+      dateOfJoining: input.dateOfJoining ?? person?.dateOfJoining ?? null,
       positionId: position.id,
       managerId,
       passwordHash: prepared.hash,
@@ -243,7 +265,8 @@ export class CreateStaffUseCase {
       // Never the password, generated or not.
       changes: {
         username,
-        employeeId: employee?.id ?? null,
+        employeeId,
+        articleId,
         email: input.email,
         name: input.name,
         positionId: position.id,

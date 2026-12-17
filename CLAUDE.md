@@ -20,6 +20,29 @@ frontend/   Angular (standalone, SCSS, Angular Material + AG Grid Community)
                             (auth, tenants, audit), shared/; second Angular project `platform`
 ```
 
+## TESTING MODE - turn off before real data
+
+Two env switches exist ONLY to make testing easy; both are OFF by default and must be off (or
+removed) before any real firm's data goes in:
+
+- `PASSWORD_POLICY=relaxed` (default `strict`): any password of 6+ characters is accepted for
+  tenant AND platform users (create-admin, invite accept, change password, staff create, resets,
+  seed). One switch in `modules/auth/domain/password-policy.ts` (`activePasswordPolicy()`, read
+  from the environment so the API, CLI and seed agree); the backend logs a WARNING at startup
+  while it is on. Both apps read the active rules from the public
+  `GET /api/v1/auth/password-policy` and `GET /platform-api/v1/auth/password-policy` (shared
+  frontend `PasswordPolicyService`, `src/app/core/http`), so no code changes are needed to flip it.
+- `SEED_PLATFORM_ADMIN=true`: the global seed upserts ONE platform admin
+  (`SEED_PLATFORM_ADMIN_USERNAME` default `admin`, `SEED_PLATFORM_ADMIN_PASSWORD` default
+  `admin@123`, `SEED_PLATFORM_ADMIN_NAME` default `Administrator`; `mustChangePassword` false; an
+  existing one gets its password/name reset, is unlocked and its sessions revoked; audited
+  `platform.user.seed`; `core/database/seed/seed-platform-admin.ts`). The password must pass the
+  active policy, so `admin@123` needs `PASSWORD_POLICY=relaxed`. The compose `migrate` service
+  reads these from `backend/.env`.
+
+Before real data: `PASSWORD_POLICY=strict`, `SEED_PLATFORM_ADMIN=false`, then change (or
+deactivate) the seeded admin's password with a strong one.
+
 ## Non-negotiable rules
 
 - Follow the folder structure above.
@@ -36,11 +59,18 @@ frontend/   Angular (standalone, SCSS, Angular Material + AG Grid Community)
 - Users sign in with a USERNAME, unique per tenant among non-deleted users, stored trimmed and lower
   case (`users_username_check`, partial `@@unique([tenantId, username])`), so it matches in any case.
   Email is optional contact data (still unique per tenant when set) and NEVER a sign-in name.
-  A login may be linked to ONE People employee (`users.employeeId`, composite FK, partial unique);
-  the default username is that employee's code in lower case (acr-0002); without a link the
-  username is required (400 `USERNAME_REQUIRED`). A username shaped like a People code is refused
-  unless it is the linked employee's own code (`modules/user/domain/username.ts`). Admins change it
-  with `PATCH /users/:id/username` (`users.edit`, manageable people only, never yourself, audited
+  A login may be linked to ONE People person: an employee (`users.employeeId`) OR a CA/CMA
+  article (`users.articleId`); composite FKs, partial uniques, CHECK `users_one_person_check`
+  (never both; 400). The Admin "Add user" dialog (two columns) asks People (Employee / CA / CMA,
+  lists from `GET /hr/employees|articles|cma/options`), then the person, and the admin types the
+  username, password, email, phone and position. Date of birth, date of joining and address are
+  copied from the People record when not sent; for Board/GM (`seesAll`) an omitted `managerId`
+  becomes the active login of the person's People reporting manager (none = null); everyone
+  else's new people still report to the creator. Edit keeps all fields. The API still defaults the username to the person's code in lower case
+  (acr-0002); without a link the username is required (400 `USERNAME_REQUIRED`). A username
+  shaped like a People code is refused unless it is the linked person's own code
+  (`modules/user/domain/username.ts`). A person with a login cannot be hard-deleted (409
+  `HAS_LOGIN`). Admins change the username with `PATCH /users/:id/username` (`users.edit`, manageable people only, never yourself, audited
   `user.username.change` with before/after). Logins have no code series of their own (the old
   `users.employeeCode` / EMP- series was removed). An employee does not need a login.
 - `Decimal` for money, UTC for dates.
@@ -61,13 +91,18 @@ frontend/   Angular (standalone, SCSS, Angular Material + AG Grid Community)
   (`PLATFORM_REFRESH_COOKIE_NAME`, path `/platform-api/v1/auth`), own `platform_sessions`
   (same rotation/reuse design), lockout, CSRF header and forced password change; session limits
   from `PLATFORM_REFRESH_TOKEN_DAYS` / `PLATFORM_SESSION_MAX_DAYS` / `PLATFORM_IDLE_TIMEOUT_MINUTES`.
+  Platform users sign in with a USERNAME (`platform_users.username`, lower case, unique, CHECK
+  `^[a-z0-9._-]{3,64}$`, no "@") or their email (optional, unique when set) in the ONE "Username"
+  field (`POST /platform-api/v1/auth/login {username, password}`; a value with "@" is looked up
+  as an email, otherwise as a username).
   Every platform controller uses `@PlatformRoute()` (tenant guards and the tenant middleware skip it;
   platform host + platform token guards run; missing it fails closed). Every platform action writes
   `platform_audit_logs`, inside the same transaction as the tenant change (the tenant module's
   write use cases take an in-transaction audit hook). Every platform user is a super admin.
-  The first one is created ONLY with `npm run platform:create-admin` (backend, interactive; on the
-  server `docker compose --profile app exec -it backend node dist/cli/create-platform-admin.js`);
-  there is no demo platform user.
+  The first one is created with `npm run platform:create-admin` (backend, interactive: name,
+  username, optional email, password; on the server `docker compose --profile app exec -it backend
+  node dist/cli/create-platform-admin.js`), or, in TESTING MODE only, by the global seed with
+  `SEED_PLATFORM_ADMIN=true` (see "TESTING MODE" above).
   Platform UI: the second Angular project `platform` (`frontend/platform/src`, `npm run
   start:platform`, http://platform.localhost:4301, proxies `/platform-api` with `changeOrigin`
   false so the Host still matches `PLATFORM_ORIGIN`; own `platform/public/assets/config.json`).
@@ -86,8 +121,9 @@ frontend/   Angular (standalone, SCSS, Angular Material + AG Grid Community)
   (the DEV-ONLY `npm run dev:demo-tenant` calls the same `TenantProvisioningService`).
   `TenantProvisioningService` does it in ONE transaction (any error rolls back every row): tenant
   row (app.tenant_id set to the new id first), settings, default roles + permissions, org
-  departments/positions, organisation types, Works, code counters (+ a `code_formats` row when the form
-  changes the client prefix; the people prefix is `tenants.employeeCodePrefix`), company + first
+  departments/positions, organisation types, Works, code counters (no `code_formats` row: every kind starts at
+  the default, clients CLI-, and the tenant admin changes it in Settings > Format Config; the people
+  prefix is `tenants.employeeCodePrefix`), company + first
   branch, the owner user (BOARD position and role, the username typed in the form, optional
   email, NO password, NO People record: creating one would issue the first people code and lock
   the prefix) and a 72h `tenant_invites` row, plus `tenant.provisioned` (tenant audit)
@@ -134,7 +170,7 @@ frontend/   Angular (standalone, SCSS, Angular Material + AG Grid Community)
 - Clients are INDIVIDUAL or CORPORATE (`clients.clientType`, chosen with radio buttons before the form, fixed after creation). Shared master in `clients` (code, branch, name, contact, PAN, laws, credentials); corporate-only data (organisation type, GSTIN, CIN/FRN, incorporation date, directors/partners) in `corporate_clients` (+ `client_directors`); individual-only data (date of birth) in `individual_clients`. The API takes a `clientType`-discriminated body and rejects the other type's fields. "Previous auditor" and the client "assigned team" (`client_team`) were removed.
 - Client master (`features/clients`): list of short-form laws (MCA, TDS, GST, ...) and organisation types are data-driven (`ClientRepository.referenceData()`), never hardcoded in components. Each applicable law will later carry a recurring due-date schedule (only the selection is stored today). Dates use the shared Material date picker (`shared/utils/date-picker.ts`, dd/MM/yyyy).
 - Client master VISIBILITY (to be reviewed): currently "everyone with `clients.view`, within their branches" (a client belongs to a branch; Board/GM positions with `allBranches` see all). REVIEW LATER for client confidentiality: restrict to an assigned team (the `client_team` table was removed; it would have to be re-introduced) and the hierarchy above it.
-- New staff get a temporary password (the admin sets one or the server generates one, shown ONCE in the create response and never stored or logged) and `mustChangePassword = true`: until they choose their own password via `POST /auth/change-password` every other endpoint answers 403 `PASSWORD_CHANGE_REQUIRED` (only `me`, `change-password` and logout work) and the frontend sends them to `/change-password`. Password policy (enforced on the server): at least 12 characters with upper and lower case, a digit and a symbol, not on the common-password denylist, not containing the username, email or name; the new password must differ from the current one and changing it ends the user's other sessions.
+- New staff get a temporary password (the admin sets one or the server generates one, shown ONCE in the create response and never stored or logged) and `mustChangePassword = true`: until they choose their own password via `POST /auth/change-password` every other endpoint answers 403 `PASSWORD_CHANGE_REQUIRED` (only `me`, `change-password` and logout work) and the frontend sends them to `/change-password`. Password policy (enforced on the server; `PASSWORD_POLICY=strict`, the default; `relaxed` = 6+ characters only, TESTING MODE): at least 12 characters with upper and lower case, a digit and a symbol, not on the common-password denylist, not containing the username, email or name; the new password must differ from the current one and changing it ends the user's other sessions.
 - Password Manager (Admin tab `/admin/passwords`, `features/admin`): staff reset = `POST /users/:id/reset-password` (`users.reset_password`, which the default HR role has; body `{ currentPassword }` of the admin; ANYONE except yourself and the people above you (your manager chain, and Board/GM positions unless you are one), active only; `GET /users/resettable` lists them; server-generated temporary password returned ONCE, `mustChangePassword`, all sessions revoked, audited `user.password.reset` in the same transaction; wrong admin password = 403 `INVALID_PASSWORD` audited `user.password.reset.denied`). Client portal credentials reuse `CredentialsCard` and the existing reveal endpoint (`clients.reveal_credentials`).
 - Every create, update, deactivate, delete and credential action on clients, staff, departments and positions writes an `audit_logs` row IN THE SAME transaction as the change. Every business endpoint declares its permission with `@RequirePermission`/`@RequireAnyPermission` (global `PermissionsGuard`; the resolved `Actor` carries permissions, `seesAll` and branches) and validates input with a strict Zod DTO (unknown keys such as `clientCode`, `tenantId`, `username` on the general edit, or `employeeCode` are rejected).
 - Run lint (and build) before finishing any task: `npm run lint` in `frontend/` and `backend/`.
@@ -256,8 +292,9 @@ frontend/   Angular (standalone, SCSS, Angular Material + AG Grid Community)
   migrates and seeds it and every spec runs behind the same guard. Never point tests at `acrms`.
 - Seeds: ONLY the global seed exists (`src/cli/seed-global.ts` -> `dist/cli/seed-global.js`, data
   in `src/core/database/seed/`): currencies, geography, permissions, plans; idempotent upserts,
-  allowed in production, owner role. NO demo tenant, users, clients or employees in any seed and
-  no `SEED_*` env. Dev data only via `npm run dev:demo-tenant` (`scripts/dev/`, compiled to
+  allowed in production, owner role. NO demo tenant, users, clients or employees in any seed. The
+  ONLY `SEED_*` env is the TESTING-MODE `SEED_PLATFORM_ADMIN*` (one platform admin, off by
+  default). Dev data only via `npm run dev:demo-tenant` (`scripts/dev/`, compiled to
   `dist-scripts/`, never shipped; refuses NODE_ENV=production, DB_TARGET=vps or a non-local host).
 - Startup safety: the backend logs the database it connected to (user@host:port/db, never the
   password) and REFUSES to start when the database's migrations differ from `MIGRATIONS_DIR`
@@ -271,8 +308,10 @@ frontend/   Angular (standalone, SCSS, Angular Material + AG Grid Community)
   `DB_NAME`, `APP_DB_PASSWORD`; `docker/postgres/init/01-app-role.sh` creates `acrms_app` on an
   empty volume).
 - Backend: `cd backend && npm install && cp .env.example .env && cp .env.test.example .env.test && npm run prisma:generate && npx prisma migrate deploy && npx prisma db seed && npm run start:dev`
-- First platform admin: `cd backend && npm run platform:create-admin` (asks for name, email and
-  password; refuses weak passwords), then sign in at the platform app.
+- First platform admin: `cd backend && npm run platform:create-admin` (asks for name, username,
+  optional email and password; refuses passwords the active policy refuses), then sign in at the
+  platform app with the username. Testing shortcut: `SEED_PLATFORM_ADMIN=true` +
+  `PASSWORD_POLICY=relaxed` in `backend/.env`, then `npx prisma db seed` (admin / admin@123).
 - Backend tests: `npm test` (unit: permission catalogue vs frontend keys, credential cipher, password policy, org tree), `npm run test:e2e` (RLS on every table incl. the new ones, auth, clients/staff/credentials/organization against the real database; creates/migrates/seeds `acrms_test` first).
 - Global seed any time (idempotent): `cd backend && npx prisma db seed`. Fake firm for local
   clicking: `npm run dev:demo-tenant` (prints the owner password once).

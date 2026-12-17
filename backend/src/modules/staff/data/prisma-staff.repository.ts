@@ -17,6 +17,8 @@ const STAFF_SELECT = {
   username: true,
   employeeId: true,
   employee: { select: { code: true } },
+  articleId: true,
+  article: { select: { code: true } },
   name: true,
   email: true,
   phone: true,
@@ -46,6 +48,8 @@ interface Row {
   username: string;
   employeeId: string | null;
   employee: { code: string } | null;
+  articleId: string | null;
+  article: { code: string } | null;
   name: string;
   email: string | null;
   phone: string | null;
@@ -76,7 +80,8 @@ const toRecord = (row: Row): StaffRecord => ({
   id: row.id,
   username: row.username,
   employeeId: row.employeeId,
-  employeeCode: row.employee?.code ?? null,
+  articleId: row.articleId,
+  employeeCode: row.employee?.code ?? row.article?.code ?? null,
   name: row.name,
   email: row.email,
   phone: row.phone,
@@ -99,8 +104,8 @@ const toRecord = (row: Row): StaffRecord => ({
 });
 
 const ERRORS = {
-  unique: 'This username, email or employee is already used by another login',
-  reference: 'The position, manager, branch or employee does not exist',
+  unique: 'This username, email or person is already used by another login',
+  reference: 'The position, manager, branch or person does not exist',
 };
 
 @Injectable()
@@ -133,6 +138,7 @@ export class PrismaStaffRepository extends StaffRepository {
               { name: { contains: query.q, mode: 'insensitive' as const } },
               { username: { contains: query.q, mode: 'insensitive' as const } },
               { employee: { code: { contains: query.q, mode: 'insensitive' as const } } },
+              { article: { code: { contains: query.q, mode: 'insensitive' as const } } },
               { email: { contains: query.q, mode: 'insensitive' as const } },
             ],
           }
@@ -190,6 +196,14 @@ export class PrismaStaffRepository extends StaffRepository {
     return this.prisma.client.user.count({ where: { managerId: userId, deletedAt: null } });
   }
 
+  async findActiveIdByEmployee(employeeId: string): Promise<string | null> {
+    const row = await this.prisma.client.user.findFirst({
+      where: { employeeId, deletedAt: null, status: 'ACTIVE' },
+      select: { id: true },
+    });
+    return row?.id ?? null;
+  }
+
   async create(input: NewStaff, audit: StaffAuditSpec): Promise<StaffRecord> {
     try {
       return await this.prisma.tx(async (tx) => {
@@ -197,6 +211,7 @@ export class PrismaStaffRepository extends StaffRepository {
           data: {
             username: input.username,
             employeeId: input.employeeId,
+            articleId: input.articleId,
             email: input.email,
             name: input.name,
             phone: input.phone,

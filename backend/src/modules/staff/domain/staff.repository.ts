@@ -16,6 +16,8 @@ export abstract class StaffRepository {
   /** The user's managers, directly or indirectly (the people above them). */
   abstract managerChainIds(userId: string): Promise<string[]>;
   abstract countReports(userId: string): Promise<number>;
+  /** The ACTIVE, non-deleted login linked to that People employee, if any. */
+  abstract findActiveIdByEmployee(employeeId: string): Promise<string | null>;
   /** Inserts user, role and branch access with the audit row. 409 on a taken username/link. */
   abstract create(input: NewStaff, audit: StaffAuditSpec): Promise<StaffRecord>;
   abstract update(id: string, changes: StaffChanges, audit: StaffAuditSpec): Promise<StaffRecord>;

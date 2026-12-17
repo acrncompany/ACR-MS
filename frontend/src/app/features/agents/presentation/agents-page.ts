@@ -33,7 +33,6 @@ import { AgentDialog } from './agent-dialog';
       [columns]="columns"
       [rows]="items()"
       [serverSide]="true"
-      [showEmptyMessage]="false"
       [total]="total()"
       [page]="page()"
       [pageSize]="pageSize()"

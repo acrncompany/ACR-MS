@@ -3,7 +3,8 @@ import { PlatformSession, PlatformUser } from './platform-auth.models';
 
 /** Platform sign-in API. The refresh token lives only in the httpOnly platform cookie. */
 export abstract class PlatformAuthRepository {
-  abstract login(email: string, password: string): Observable<PlatformSession>;
+  /** `login` = the username or the email (one field). */
+  abstract login(login: string, password: string): Observable<PlatformSession>;
   /** New access token from the refresh cookie (CSRF header). Fails when the session ended. */
   abstract refresh(): Observable<string>;
   /** App start: a session from the refresh cookie, or null. Never fails. */

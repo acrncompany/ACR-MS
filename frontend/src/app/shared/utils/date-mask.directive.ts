@@ -1,4 +1,5 @@
 import { DoCheck, Directive, ElementRef, afterNextRender, inject } from '@angular/core';
+import { MatFormField } from '@angular/material/form-field';
 
 const SEGMENTS = ['DD', 'MM', 'YYYY'];
 
@@ -6,6 +7,7 @@ const SEGMENTS = ['DD', 'MM', 'YYYY'];
  * Typing aid for date inputs (dd/MM/yyyy), put on every `matDatepicker` input automatically:
  * adds "/" after the day and month, limits the year to four digits, and shows the part of
  * "DD/MM/YYYY" that is not typed yet as a ghost placeholder (styled by `.date-mask-ghost`).
+ * The ghost sits inside the field, so the label always floats above it (no dd/MM/yyyy hint needed).
  */
 @Directive({
   // Attaches itself to every Material datepicker input, so no page can forget it.
@@ -22,6 +24,8 @@ export class DateMask implements DoCheck {
   private shown: string | null = null;
 
   constructor() {
+    const field = inject(MatFormField, { optional: true });
+    if (field) field.floatLabel = 'always';
     this.ghost.className = 'date-mask-ghost';
     this.ghost.setAttribute('aria-hidden', 'true');
     this.ghost.append(this.typed, this.rest);

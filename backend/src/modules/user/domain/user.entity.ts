@@ -6,7 +6,7 @@ export interface UserEntity {
   /** Optional contact address; never used to sign in. */
   email: string | null;
   name: string;
-  /** The linked People employee's code (ACR-0001), or null for a login without an employee. */
+  /** The linked People person's code (ACR-0001, employee or article), or null without a link. */
   employeeCode: string | null;
   /** null until the user sets a password (tenant owner before accepting the invite). */
   passwordHash: string | null;
@@ -39,7 +39,7 @@ export interface ActiveUser {
   id: string;
   name: string;
   username: string;
-  /** The linked People employee's code, when there is one. */
+  /** The linked People person's code (employee or article), when there is one. */
   employeeCode: string | null;
   positionId: string | null;
 }

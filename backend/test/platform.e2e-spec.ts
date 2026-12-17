@@ -10,6 +10,10 @@ import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { AppConfig } from '../src/core/config/app-config.js';
 import { CSRF_HEADER_VALUE } from '../src/modules/auth/presentation/auth-http.js';
+import {
+  readSeedPlatformAdminConfig,
+  seedPlatformAdmin,
+} from '../src/core/database/seed/seed-platform-admin.js';
 import { CreatePlatformAdminUseCase } from '../src/modules/platform/domain/platform-auth.use-cases.js';
 import { POSITIONS, ROLES } from '../src/modules/tenant/domain/tenant-defaults.js';
 import { deleteTenantsCompletely, TEST_PASSWORD } from './support/fixtures.js';
@@ -70,11 +74,12 @@ function platformCookie(res: request.Response): string {
   return all.find((c) => c.startsWith(`${PLATFORM_COOKIE}=`)) ?? '';
 }
 
-async function platformLogin(email: string, password = TEST_PASSWORD) {
+/** `login` = the username or the email: one "username" field accepts both. */
+async function platformLogin(login: string, password = TEST_PASSWORD) {
   const res = await request(server())
     .post('/platform-api/v1/auth/login')
     .set('Host', PLATFORM_HOST)
-    .send({ email, password });
+    .send({ username: login, password });
   const setCookie = platformCookie(res);
   return {
     res,
@@ -114,10 +119,13 @@ const ownerUsername = (label: string) => `owner.${label}`;
 const tenantMe = (token: string) =>
   request(server()).get('/api/v1/auth/me').set('Authorization', `Bearer ${token}`);
 
+const platformUsername = (label: string) => `${label}.${suffix}`;
+
 async function createPlatformAdmin(label: string): Promise<string> {
   const email = `${label}-${suffix}@platform.test`;
   const { id } = await app.get(CreatePlatformAdminUseCase).execute({
     name: 'Platform Tester',
+    username: platformUsername(label),
     email,
     password: TEST_PASSWORD,
   });
@@ -140,7 +148,6 @@ function tenantBody(label: string, overrides: Record<string, unknown> = {}) {
     enabledModules: ['dashboard', 'clients', 'worksheet'],
     defaultLocale: 'en',
     idleTimeoutMinutes: null,
-    codePrefixes: { client: null },
     branch: { code: 'MAIN', name: 'Main branch' },
     owner: {
       name: 'Owner Person',
@@ -212,23 +219,103 @@ afterAll(async () => {
 });
 
 describe('platform admin bootstrap (CLI use case)', () => {
-  it('refuses a weak password and a duplicate email', async () => {
+  it('refuses a weak password, a bad username and a duplicate username or email', async () => {
     const createAdmin = app.get(CreatePlatformAdminUseCase);
     await expect(
       createAdmin.execute({
         name: 'Weak',
+        username: `weak.${suffix}`,
         email: `weak-${suffix}@platform.test`,
         password: 'short',
       }),
     ).rejects.toThrow(/not strong enough/);
     await expect(
-      createAdmin.execute({ name: 'Again', email: adminEmail, password: TEST_PASSWORD }),
+      createAdmin.execute({
+        name: 'At sign',
+        username: `at@${suffix}`,
+        password: TEST_PASSWORD,
+      }),
+    ).rejects.toThrow(/Username/);
+    await expect(
+      createAdmin.execute({
+        name: 'Again',
+        username: `again.${suffix}`,
+        email: adminEmail,
+        password: TEST_PASSWORD,
+      }),
+    ).rejects.toThrow(/already exists/);
+    await expect(
+      createAdmin.execute({
+        name: 'Again',
+        username: platformUsername('admin'),
+        password: TEST_PASSWORD,
+      }),
     ).rejects.toThrow(/already exists/);
     const audit = await q(
       `SELECT 1 FROM platform_audit_logs WHERE action = 'platform.user.create' AND "targetId" = $1`,
       [platformUserIds[0]],
     );
     expect(audit).toHaveLength(1);
+  });
+});
+
+describe('seeded platform admin (TESTING MODE, SEED_PLATFORM_ADMIN)', () => {
+  it('is off unless SEED_PLATFORM_ADMIN=true, and refuses admin@123 under the strict policy', () => {
+    expect(readSeedPlatformAdminConfig({})).toBeNull();
+    expect(readSeedPlatformAdminConfig({ SEED_PLATFORM_ADMIN: 'false' })).toBeNull();
+    expect(() => readSeedPlatformAdminConfig({ SEED_PLATFORM_ADMIN: 'true' }, 'strict')).toThrow(
+      /PASSWORD_POLICY=strict/,
+    );
+    expect(readSeedPlatformAdminConfig({ SEED_PLATFORM_ADMIN: 'true' }, 'relaxed')).toEqual({
+      username: 'admin',
+      password: 'admin@123',
+      name: 'Administrator',
+    });
+    expect(() =>
+      readSeedPlatformAdminConfig(
+        { SEED_PLATFORM_ADMIN: 'true', SEED_PLATFORM_ADMIN_USERNAME: 'a@b' },
+        'relaxed',
+      ),
+    ).toThrow(/USERNAME/);
+  });
+
+  it('upserts idempotently: creates, then resets the password and revokes sessions', async () => {
+    const username = `seed.${suffix}`;
+    const config = readSeedPlatformAdminConfig(
+      {
+        SEED_PLATFORM_ADMIN: 'true',
+        SEED_PLATFORM_ADMIN_USERNAME: username.toUpperCase(),
+        SEED_PLATFORM_ADMIN_PASSWORD: 'admin@123',
+        SEED_PLATFORM_ADMIN_NAME: 'Seed Admin',
+      },
+      'relaxed',
+    )!;
+    const first = await seedPlatformAdmin(env('MIGRATION_DATABASE_URL'), config);
+    expect(first).toMatchObject({ username, created: true });
+    const [row] = await q<{ id: string; mustChangePassword: boolean; email: string | null }>(
+      `SELECT id, "mustChangePassword", email FROM platform_users WHERE username = $1`,
+      [username],
+    );
+    platformUserIds.push(row!.id);
+    expect(row).toMatchObject({ mustChangePassword: false, email: null });
+
+    const session = await platformLogin(username, 'admin@123');
+    expect(session.res.status).toBe(200);
+
+    const again = await seedPlatformAdmin(env('MIGRATION_DATABASE_URL'), {
+      ...config,
+      password: 'changed@456',
+    });
+    expect(again).toMatchObject({ created: false, revokedSessions: 1 });
+    expect(await q(`SELECT 1 FROM platform_users WHERE username = $1`, [username])).toHaveLength(1);
+    expect((await platformLogin(username, 'admin@123')).res.status).toBe(401);
+    expect((await platformRefresh(session.cookie)).status).toBe(401);
+    expect((await platformLogin(username, 'changed@456')).res.status).toBe(200);
+    const audit = await q(
+      `SELECT 1 FROM platform_audit_logs WHERE action = 'platform.user.seed' AND "targetId" = $1`,
+      [row!.id],
+    );
+    expect(audit).toHaveLength(2);
   });
 });
 
@@ -246,11 +333,81 @@ describe('platform auth', () => {
     expect(raw).toHaveLength(0);
   });
 
+  it('takes the username (any case) or the email in the one username field; email optional', async () => {
+    const byUsername = await platformLogin(platformUsername('admin').toUpperCase());
+    expect(byUsername.res.status).toBe(200);
+    expect((byUsername.res.body as { user: { username: string } }).user.username).toBe(
+      platformUsername('admin'),
+    );
+    expect((await platformLogin(adminEmail.toUpperCase())).res.status).toBe(200);
+
+    const { id } = await app.get(CreatePlatformAdminUseCase).execute({
+      name: 'No Email',
+      username: `noemail.${suffix}`,
+      email: null,
+      password: TEST_PASSWORD,
+    });
+    platformUserIds.push(id);
+    const noEmail = await platformLogin(`noemail.${suffix}`);
+    expect(noEmail.res.status).toBe(200);
+    expect((noEmail.res.body as { user: { email: string | null } }).user.email).toBeNull();
+
+    // The old body ({ email }) is refused by the strict DTO.
+    const old = await request(server())
+      .post('/platform-api/v1/auth/login')
+      .set('Host', PLATFORM_HOST)
+      .send({ email: adminEmail, password: TEST_PASSWORD });
+    expect(old.status).toBe(400);
+  });
+
+  it('follows PASSWORD_POLICY: strict refuses admin@123, relaxed (testing) accepts it', async () => {
+    const previous = process.env.PASSWORD_POLICY;
+    const policies = async () => [
+      (await request(server()).get('/platform-api/v1/auth/password-policy').set('Host', PLATFORM_HOST))
+        .body as { mode: string; minLength: number },
+      (await request(server()).get('/api/v1/auth/password-policy')).body as {
+        mode: string;
+        minLength: number;
+      },
+    ];
+    const createWith = (label: string) =>
+      app.get(CreatePlatformAdminUseCase).execute({
+        name: 'Policy Tester',
+        username: platformUsername(label),
+        password: 'admin@123',
+      });
+    try {
+      process.env.PASSWORD_POLICY = 'strict';
+      for (const policy of await policies()) {
+        expect(policy).toMatchObject({ mode: 'strict', minLength: 12 });
+      }
+      await expect(createWith('strict')).rejects.toThrow(/not strong enough/);
+
+      process.env.PASSWORD_POLICY = 'relaxed';
+      for (const policy of await policies()) {
+        expect(policy).toMatchObject({ mode: 'relaxed', minLength: 6 });
+      }
+      const { id } = await createWith('relaxed');
+      platformUserIds.push(id);
+      expect((await platformLogin(platformUsername('relaxed'), 'admin@123')).res.status).toBe(200);
+      await expect(
+        app.get(CreatePlatformAdminUseCase).execute({
+          name: 'Too Short',
+          username: platformUsername('short'),
+          password: '12345',
+        }),
+      ).rejects.toThrow(/at least 6 characters/);
+    } finally {
+      if (previous === undefined) delete process.env.PASSWORD_POLICY;
+      else process.env.PASSWORD_POLICY = previous;
+    }
+  });
+
   it('exists only for PLATFORM_ORIGIN: another Host or a foreign Origin gets 404', async () => {
     const attempt = (headers: Record<string, string>) => {
       const req = request(server()).post('/platform-api/v1/auth/login');
       for (const [name, value] of Object.entries(headers)) req.set(name, value);
-      return req.send({ email: adminEmail, password: TEST_PASSWORD });
+      return req.send({ username: adminEmail, password: TEST_PASSWORD });
     };
     expect((await attempt({ Host: new URL(APP_URL).host })).status).toBe(404);
     expect((await attempt({ Host: 'platform.localhost' })).status).toBe(404); // port missing

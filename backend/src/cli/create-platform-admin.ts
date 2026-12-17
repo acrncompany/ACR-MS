@@ -1,9 +1,10 @@
 /**
  * Bootstrap CLI: `npm run platform:create-admin` locally; on the server, inside the backend
- * container: `docker compose exec -it backend node dist/cli/create-platform-admin.js`. Asks for name, email and password (hidden,
- * typed twice) and creates a platform (super admin) user. Weak passwords are refused by the same
- * policy as everywhere else. There is NO demo platform user anywhere: this is the only way to
- * create the first one. Runs as the app role (DATABASE_URL), audited in platform_audit_logs.
+ * container: `docker compose exec -it backend node dist/cli/create-platform-admin.js`. Asks for name,
+ * username, optional email and password (hidden, typed twice) and creates a platform (super
+ * admin) user. Weak passwords are refused by the same ACTIVE policy (PASSWORD_POLICY) as
+ * everywhere else. Besides this CLI, only the global seed with SEED_PLATFORM_ADMIN=true (TESTING
+ * MODE) creates one. Runs as the app role (DATABASE_URL), audited in platform_audit_logs.
  */
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
@@ -45,11 +46,12 @@ async function main(): Promise<void> {
   try {
     const createAdmin = app.get(CreatePlatformAdminUseCase);
     const name = (await ask('Name: ')).trim();
-    const email = (await ask('Email: ')).trim();
+    const username = (await ask('Username: ')).trim();
+    const email = (await ask('Email (optional): ')).trim();
     const password = await ask('Password (hidden): ', true);
     const repeat = await ask('Repeat password: ', true);
     if (password !== repeat) throw new Error('The passwords do not match.');
-    const { id } = await createAdmin.execute({ name, email, password });
+    const { id } = await createAdmin.execute({ name, username, email: email || null, password });
     console.log(`Platform user created (${id}). Sign in at the platform app.`);
   } finally {
     await app.close();

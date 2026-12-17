@@ -7,6 +7,7 @@ import { PasswordHasher } from '../../auth/domain/password-hasher.js';
 import { assertStrongPassword } from '../../auth/domain/password-policy.js';
 import { RefreshTokens } from '../../auth/domain/refresh-tokens.js';
 import {
+  PLATFORM_USERNAME_PATTERN,
   PlatformAuditRepository,
   PlatformAuthResult,
   PlatformClient,
@@ -14,19 +15,39 @@ import {
   PlatformSessionEntity,
   PlatformSessionRepository,
   PlatformTokenIssuer,
+  PlatformUserEntity,
   PlatformUserRepository,
 } from './platform.contracts.js';
 
 const MINUTE_MS = 60_000;
 const DAY_MS = 86_400_000;
 
+export interface PlatformUserSummary {
+  id: string;
+  name: string;
+  username: string;
+  email: string | null;
+  mustChangePassword: boolean;
+}
+
 export interface PlatformLoginResult extends PlatformAuthResult {
-  user: { id: string; name: string; email: string; mustChangePassword: boolean };
+  user: PlatformUserSummary;
+}
+
+function summary(user: PlatformUserEntity): PlatformUserSummary {
+  return {
+    id: user.id,
+    name: user.name,
+    username: user.username,
+    email: user.email,
+    mustChangePassword: user.mustChangePassword,
+  };
 }
 
 /**
  * Platform (super admin) sign-in. Same rules as tenant sign-in: one generic "Invalid credentials"
- * for every failure, a hash check always runs (decoy for unknown emails), lockout after
+ * for every failure, a hash check always runs (decoy for unknown users). The one "Username" field
+ * takes the username or the email (told apart by "@"), lockout after
  * LOGIN_MAX_FAILURES, a short access token and a rotated refresh token. Every attempt is audited
  * in platform_audit_logs.
  */
@@ -45,12 +66,12 @@ export class PlatformLoginUseCase {
   ) {}
 
   async execute(input: {
-    email: string;
+    username: string;
     password: string;
     client: PlatformClient;
   }): Promise<PlatformLoginResult> {
-    const email = input.email.trim().toLowerCase();
-    const user = await this.users.findByEmail(email);
+    const login = input.username.trim().toLowerCase();
+    const user = await this.users.findByLogin(login);
     const matches = await this.hasher.verify(
       input.password,
       user ? user.passwordHash : await this.getDecoyHash(),
@@ -68,7 +89,7 @@ export class PlatformLoginUseCase {
       });
 
     if (!user) {
-      await failure('unknown_email', null, { email: email.slice(0, 254) });
+      await failure('unknown_user', null, { login: login.slice(0, 254) });
       throw new UnauthorizedError();
     }
     if (user.lockedUntil && user.lockedUntil > now) {
@@ -135,12 +156,7 @@ export class PlatformLoginUseCase {
       expiresIn: this.config.platformJwtExpiresInSeconds,
       refreshToken: refresh.token,
       refreshExpiresAt: expiresAt,
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        mustChangePassword: user.mustChangePassword,
-      },
+      user: summary(user),
     };
   }
 
@@ -291,7 +307,11 @@ export class PlatformChangePasswordUseCase {
       });
       throw new UnauthorizedError('Current password is incorrect');
     }
-    assertStrongPassword(input.newPassword, { email: user.email, name: user.name });
+    assertStrongPassword(input.newPassword, {
+      username: user.username,
+      email: user.email,
+      name: user.name,
+    });
     if (await this.hasher.verify(input.newPassword, user.passwordHash)) {
       throw new ValidationError('The new password must differ from the current one');
     }
@@ -318,17 +338,10 @@ export class PlatformChangePasswordUseCase {
 export class PlatformMeUseCase {
   constructor(private readonly users: PlatformUserRepository) {}
 
-  async execute(
-    identity: PlatformIdentity,
-  ): Promise<{ id: string; name: string; email: string; mustChangePassword: boolean }> {
+  async execute(identity: PlatformIdentity): Promise<PlatformUserSummary> {
     const user = await this.users.findById(identity.userId);
     if (!user?.isActive) throw new UnauthorizedError(AUTH_REQUIRED);
-    return {
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      mustChangePassword: user.mustChangePassword,
-    };
+    return summary(user);
   }
 }
 
@@ -353,8 +366,9 @@ export class PlatformAuthenticateUseCase {
 }
 
 /**
- * Bootstrap: creates a platform user (the `platform:create-admin` CLI). The password must pass
- * the policy; the user does not have to change it (they chose it).
+ * Bootstrap: creates a platform user (the `platform:create-admin` CLI). Username required, email
+ * optional. The password must pass the ACTIVE policy (PASSWORD_POLICY); the user does not have to
+ * change it (they chose it).
  */
 @Injectable()
 export class CreatePlatformAdminUseCase {
@@ -363,20 +377,34 @@ export class CreatePlatformAdminUseCase {
     private readonly hasher: PasswordHasher,
   ) {}
 
-  async execute(input: { name: string; email: string; password: string }): Promise<{ id: string }> {
+  async execute(input: {
+    name: string;
+    username: string;
+    email?: string | null;
+    password: string;
+  }): Promise<{ id: string }> {
     const name = input.name.trim();
-    const email = input.email.trim().toLowerCase();
+    const username = input.username.trim().toLowerCase();
+    const email = input.email?.trim().toLowerCase() || null;
     if (!name) throw new ValidationError('A name is required');
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
-      throw new ValidationError('A valid email is required');
-    assertStrongPassword(input.password, { email, name });
+    if (!PLATFORM_USERNAME_PATTERN.test(username))
+      throw new ValidationError('Username: 3 to 64 letters, digits, ".", "_" or "-" (no "@")');
+    if (email !== null && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+      throw new ValidationError('The email is not valid');
+    assertStrongPassword(input.password, { username, email, name });
     return this.users.create(
-      { name, email, passwordHash: await this.hasher.hash(input.password), createdBy: null },
+      {
+        name,
+        username,
+        email,
+        passwordHash: await this.hasher.hash(input.password),
+        createdBy: null,
+      },
       {
         actorId: null,
         action: 'platform.user.create',
         targetType: 'platform_user',
-        after: { name, email, via: 'cli' },
+        after: { name, username, email, via: 'cli' },
       },
     );
   }

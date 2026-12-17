@@ -11,6 +11,7 @@ import { auditData } from './prisma-platform-audit.repository.js';
 const USER_SELECT = {
   id: true,
   name: true,
+  username: true,
   email: true,
   passwordHash: true,
   isActive: true,
@@ -26,8 +27,9 @@ export class PrismaPlatformUserRepository extends PlatformUserRepository {
     super();
   }
 
-  findByEmail(email: string): Promise<PlatformUserEntity | null> {
-    return this.system.client.platformUser.findUnique({ where: { email }, select: USER_SELECT });
+  findByLogin(login: string): Promise<PlatformUserEntity | null> {
+    const where = login.includes('@') ? { email: login } : { username: login };
+    return this.system.client.platformUser.findUnique({ where, select: USER_SELECT });
   }
 
   findById(id: string): Promise<PlatformUserEntity | null> {
@@ -71,7 +73,13 @@ export class PrismaPlatformUserRepository extends PlatformUserRepository {
   }
 
   async create(
-    user: { name: string; email: string; passwordHash: string; createdBy: string | null },
+    user: {
+      name: string;
+      username: string;
+      email: string | null;
+      passwordHash: string;
+      createdBy: string | null;
+    },
     audit: PlatformAuditEntry,
   ): Promise<{ id: string }> {
     try {
@@ -82,7 +90,7 @@ export class PrismaPlatformUserRepository extends PlatformUserRepository {
       });
     } catch (error) {
       return mapIntegrityError(error, {
-        unique: 'A platform user with this email already exists',
+        unique: 'A platform user with this username or email already exists',
         reference: 'Unknown reference',
       });
     }

@@ -55,8 +55,6 @@ export class DataPage {
    * search box (on Enter / search button) and the pager emit `queryChange`; the parent loads the data.
    */
   readonly serverSide = input(false);
-  /** Show "There are no records yet." when the list is empty and not searched. */
-  readonly showEmptyMessage = input(true);
   readonly total = input(0);
   readonly page = input(1);
   readonly pageSize = input(25);

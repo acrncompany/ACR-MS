@@ -67,7 +67,6 @@ export class TenantCreatePage {
     status: this.fb.nonNullable.control<'TRIAL' | 'ACTIVE'>('ACTIVE'),
     countryCode: ['', Validators.required],
     currencyCode: ['', Validators.required],
-    clientPrefix: ['', Validators.pattern(/^[A-Za-z0-9_-]{0,10}$/)],
     ownerName: ['', [Validators.required, Validators.maxLength(120)]],
     ownerUsername: ['', [Validators.required, Validators.pattern(/^[A-Za-z0-9._@-]{3,64}$/)]],
     ownerEmail: ['', Validators.email],
@@ -138,7 +137,6 @@ export class TenantCreatePage {
         status: v.status,
         countryCode: v.countryCode,
         currencyCode: v.currencyCode,
-        codePrefixes: { client: optional(v.clientPrefix.toUpperCase()) },
         branch: {
           code: v.branchCode.trim().toUpperCase(),
           name: v.branchName.trim(),

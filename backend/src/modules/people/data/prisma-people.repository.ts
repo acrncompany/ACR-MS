@@ -268,6 +268,23 @@ const personFields = (input: NewPerson) => ({
   active: input.status === 'Active',
 });
 
+/** The columns `findPersonForLogin` reads (same in employees and articles). */
+interface LoginPersonRow {
+  id: string;
+  code: string;
+  firstName: string;
+  lastName: string;
+  active: boolean;
+  dateOfBirth: Date | null;
+  dateOfJoining: Date;
+  houseName: string;
+  postOffice: string;
+  district: string;
+  state: string;
+  pinCode: number | null;
+  reportingManagerId: string | null;
+}
+
 @Injectable()
 export class PrismaPeopleRepository extends PeopleRepository {
   constructor(
@@ -277,19 +294,41 @@ export class PrismaPeopleRepository extends PeopleRepository {
     super();
   }
 
-  async findEmployeeForLogin(id: string) {
-    const row = await this.prisma.client.employee.findFirst({
+  async findPersonForLogin(table: 'employee' | 'article', id: string) {
+    // `article` covers both categories (CA and CMA share the table): no category filter.
+    const row = (await this.delegate(this.prisma.client, table).findFirst({
       where: { id, deletedAt: null },
-      select: { id: true, code: true, firstName: true, lastName: true, active: true },
-    });
-    return row
-      ? {
-          id: row.id,
-          code: row.code,
-          name: `${row.firstName} ${row.lastName}`.trim(),
-          active: row.active,
-        }
-      : null;
+      select: {
+        id: true,
+        code: true,
+        firstName: true,
+        lastName: true,
+        active: true,
+        dateOfBirth: true,
+        dateOfJoining: true,
+        houseName: true,
+        postOffice: true,
+        district: true,
+        state: true,
+        pinCode: true,
+        reportingManagerId: true,
+      },
+    })) as LoginPersonRow | null;
+    if (!row) return null;
+    const address = [row.houseName, row.postOffice, row.district, row.state, row.pinCode ?? '']
+      .map((part) => String(part).trim())
+      .filter(Boolean)
+      .join(', ');
+    return {
+      id: row.id,
+      code: row.code,
+      name: `${row.firstName} ${row.lastName}`.trim(),
+      active: row.active,
+      dateOfBirth: row.dateOfBirth ? row.dateOfBirth.toISOString().slice(0, 10) : null,
+      dateOfJoining: row.dateOfJoining.toISOString().slice(0, 10),
+      address: address ? address.slice(0, 500) : null,
+      reportingManagerId: row.reportingManagerId,
+    };
   }
 
   // ---------------------------------------------------------------- lists
@@ -406,6 +445,15 @@ export class PrismaPeopleRepository extends PeopleRepository {
   async employeeOptions(): Promise<HrOption[]> {
     const rows = await this.prisma.client.employee.findMany({
       where: { deletedAt: null, active: true },
+      select: { id: true, code: true, firstName: true, lastName: true },
+      orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }],
+    });
+    return rows.map((r) => ({ id: r.id, name: fullName(r), code: r.code }));
+  }
+
+  async articleOptions(kind: 'article' | 'cma'): Promise<HrOption[]> {
+    const rows = await this.prisma.client.article.findMany({
+      where: { deletedAt: null, active: true, ...this.scope(kind) },
       select: { id: true, code: true, firstName: true, lastName: true },
       orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }],
     });
@@ -668,11 +716,12 @@ export class PrismaPeopleRepository extends PeopleRepository {
         ].filter((key): key is string => !!key);
       });
     } catch (error) {
-      // The managers were checked above, so the only other row that can still point at an
-      // employee is a staff sign-in account (users.employeeId, even a deactivated one).
-      if (kind === 'employee' && prismaCode(error) === 'P2003') {
+      // The managers were checked above, so the only other row that can still point at a
+      // person is a staff sign-in account (users.employeeId / users.articleId, even a
+      // deactivated one).
+      if (prismaCode(error) === 'P2003') {
         throw new ConflictError(
-          'This employee has a sign-in account. An employee with a login is kept; deactivate the login instead.',
+          'This person has a sign-in account. A person with a login is kept; deactivate the login instead.',
           'HAS_LOGIN',
         );
       }

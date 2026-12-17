@@ -2,7 +2,9 @@
 export interface PlatformUser {
   id: string;
   name: string;
-  email: string;
+  /** Sign-in name (the email, when set, works too). */
+  username: string;
+  email: string | null;
   mustChangePassword: boolean;
 }
 

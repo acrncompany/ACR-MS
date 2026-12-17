@@ -2,7 +2,7 @@ import { Observable } from 'rxjs';
 import { Page, PageQuery } from '../../../core/http/page';
 import {
   AssignableStaff,
-  LinkableEmployee,
+  LinkablePeople,
   NewStaffInput,
   StaffInput,
   StaffMember,
@@ -32,10 +32,10 @@ export abstract class StaffRepository {
   /** Positions the caller may create people in. */
   abstract creatablePositionIds(): Observable<string[]>;
   /**
-   * Active People employees a new login can be linked to (needs `hr.view`; empty without it,
-   * then the username must be typed).
+   * Active People employees, CA and CMA articles a new login can be linked to. Null without
+   * `hr.view` (then the login is created without a person).
    */
-  abstract linkableEmployees(): Observable<LinkableEmployee[]>;
+  abstract linkablePeople(): Observable<LinkablePeople | null>;
   abstract create(input: NewStaffInput): Observable<CreatedStaff>;
   abstract update(id: string, input: Partial<StaffInput>): Observable<StaffMember>;
   /** Changes someone's sign-in name (audited; never your own). */

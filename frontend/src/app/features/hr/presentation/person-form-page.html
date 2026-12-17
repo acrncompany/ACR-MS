@@ -47,7 +47,6 @@
       <mat-form-field appearance="outline">
         <mat-label>Date of joining</mat-label>
         <input matInput [matDatepicker]="joining" formControlName="joinDate" />
-        <mat-hint>dd/MM/yyyy</mat-hint>
         <mat-datepicker-toggle matIconSuffix [for]="joining" />
         <mat-datepicker #joining />
         @if (form.controls.joinDate.invalid) {
@@ -80,7 +79,6 @@
       <mat-form-field appearance="outline">
         <mat-label>Date of birth</mat-label>
         <input matInput [matDatepicker]="birth" formControlName="dateOfBirth" />
-        <mat-hint>dd/MM/yyyy</mat-hint>
         <mat-datepicker-toggle matIconSuffix [for]="birth" />
         <mat-datepicker #birth />
         @if (form.controls.dateOfBirth.invalid) {

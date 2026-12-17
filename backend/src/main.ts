@@ -22,6 +22,12 @@ async function bootstrap(): Promise<void> {
         : 'socket address (X-Forwarded-For ignored)'
     }; CORS origins: ${config.corsOrigins.join(', ')}`,
   );
+  if (config.get('PASSWORD_POLICY') === 'relaxed') {
+    new NestLogger('Bootstrap').warn(
+      'WARNING: PASSWORD_POLICY=relaxed (TESTING MODE): any password of 6+ characters is ' +
+        'accepted for tenant and platform users. Set PASSWORD_POLICY=strict before real data.',
+    );
+  }
 
   await app.listen(config.get('PORT'));
 }

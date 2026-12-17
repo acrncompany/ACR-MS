@@ -17,7 +17,12 @@
   <p class="error" role="alert">{{ message }}</p>
 } @else if (reference(); as ref) {
   <app-page-header title="New tenant">
-    <app-form-actions cancelLink="/tenants" formId="tenant-form" [saving]="saving()" saveLabel="Create" />
+    <app-form-actions
+      cancelLink="/tenants"
+      formId="tenant-form"
+      [saving]="saving()"
+      saveLabel="Create"
+    />
   </app-page-header>
 
   @if (problems().length) {
@@ -60,10 +65,6 @@
           </mat-radio-group>
         </div>
         <mat-form-field appearance="outline">
-          <mat-label>Client code prefix</mat-label>
-          <input matInput formControlName="clientPrefix" autocomplete="off" placeholder="CLI" />
-        </mat-form-field>
-        <mat-form-field appearance="outline">
           <mat-label>Country</mat-label>
           <mat-select formControlName="countryCode">
             @for (country of ref.countries; track country.isoCode) {
@@ -75,7 +76,9 @@
           <mat-label>Currency</mat-label>
           <mat-select formControlName="currencyCode">
             @for (currency of ref.currencies; track currency.code) {
-              <mat-option [value]="currency.code">{{ currency.code }} · {{ currency.name }}</mat-option>
+              <mat-option [value]="currency.code"
+                >{{ currency.code }} · {{ currency.name }}</mat-option
+              >
             }
           </mat-select>
         </mat-form-field>
@@ -101,7 +104,12 @@
         </mat-form-field>
         <mat-form-field appearance="outline">
           <mat-label>Username</mat-label>
-          <input matInput formControlName="ownerUsername" autocomplete="off" autocapitalize="none" />
+          <input
+            matInput
+            formControlName="ownerUsername"
+            autocomplete="off"
+            autocapitalize="none"
+          />
           @if (form.controls.ownerUsername.invalid) {
             <mat-error>3 to 64 letters, digits, . _ - &#64;</mat-error>
           }
@@ -152,6 +160,12 @@
       </div>
     </mat-card>
 
-    <app-tenant-settings-fields [form]="settings" [reference]="ref" />
+    <app-tenant-settings-fields
+      [form]="settings"
+      [reference]="ref"
+      [showBilling]="false"
+      [showPeoplePrefix]="false"
+      [showLocale]="false"
+    />
   </form>
 }

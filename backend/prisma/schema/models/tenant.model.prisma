@@ -6,58 +6,58 @@
 /// stay in tenant_settings, code prefixes in code_formats; the first Company copies the region
 /// fields below.
 model Tenant {
-  id             String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  id                 String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
   /// Display name.
-  name           String
-  legalName      String
+  name               String
+  legalName          String
   /// Firm ID typed at sign-in, e.g. "ACR". Stored upper case (CHECK: A-Z and 0-9, 3-12
   /// characters), so it is unique case-insensitively. Set at creation, never changed (trigger).
-  firmCode       String       @unique
+  firmCode           String       @unique
   /// Prefix of the People code series (employees + articles), e.g. "ACR" -> ACR-0001. CHECK: A-Z
   /// and 0-9, 2-10 characters. Editable only while the tenant has no employees or articles.
-  employeeCodePrefix String   @default("ACR")
-  status         TenantStatus @default(ACTIVE)
+  employeeCodePrefix String       @default("ACR")
+  status             TenantStatus @default(ACTIVE)
   /// Optimistic lock for the platform's settings edit: +1 on every settings change.
-  version        Int          @default(1)
+  version            Int          @default(1)
   /// ISO 3166-1 alpha-2
-  countryCode    String       @db.Char(2)
+  countryCode        String       @db.Char(2)
   /// ISO 4217
-  currencyCode   String       @db.Char(3)
+  currencyCode       String       @db.Char(3)
   /// IANA zone, e.g. Asia/Kolkata
-  timeZone       String
+  timeZone           String
   /// dd/MM/yyyy, MM/dd/yyyy or yyyy-MM-dd (CHECK constraint)
-  dateFormat     String
+  dateFormat         String
   /// 1-12 (CHECK constraint)
-  fyStartMonth   Int          @db.SmallInt
-  addressLine1   String?
-  addressLine2   String?
-  city           String?
-  state          String?
-  postalCode     String?
-  pan            String?
-  gstin          String?
-  planId         String?      @db.Uuid
+  fyStartMonth       Int          @db.SmallInt
+  addressLine1       String?
+  addressLine2       String?
+  city               String?
+  state              String?
+  postalCode         String?
+  pan                String?
+  gstin              String?
+  planId             String?      @db.Uuid
   /// Required while status = TRIAL (CHECK constraint).
-  trialEndsAt    DateTime?    @db.Timestamptz(3)
-  billingName    String?
-  billingEmail   String?
-  billingPhone   String?
+  trialEndsAt        DateTime?    @db.Timestamptz(3)
+  billingName        String?
+  billingEmail       String?
+  billingPhone       String?
   /// null = unlimited (or the plan's limit); otherwise > 0.
-  maxUsers       Int?
-  maxBranches    Int?
-  maxStorageMb   Int?
+  maxUsers           Int?
+  maxBranches        Int?
+  maxStorageMb       Int?
   /// Module keys the tenant may use (validated against the backend module catalogue).
-  enabledModules String[]     @default([])
+  enabledModules     String[]     @default([])
   /// Tenant tightening of the password policy, e.g. { "minLength": 14 }. {} = platform policy.
-  passwordRules  Json         @default("{}")
+  passwordRules      Json         @default("{}")
   /// Storage KEY of the logo (never a URL).
-  logoKey        String?
+  logoKey            String?
   /// #RRGGBB (CHECK constraint)
-  primaryColor   String?
-  createdAt      DateTime     @default(now()) @db.Timestamptz(3)
-  createdBy      String?      @db.Uuid
-  updatedAt      DateTime     @default(now()) @updatedAt @db.Timestamptz(3)
-  deletedAt      DateTime?    @db.Timestamptz(3)
+  primaryColor       String?
+  createdAt          DateTime     @default(now()) @db.Timestamptz(3)
+  createdBy          String?      @db.Uuid
+  updatedAt          DateTime     @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt          DateTime?    @db.Timestamptz(3)
 
   country  Country  @relation(fields: [countryCode], references: [isoCode], onDelete: Restrict, onUpdate: Restrict)
   currency Currency @relation(fields: [currencyCode], references: [code], onDelete: Restrict, onUpdate: Restrict)

@@ -35,7 +35,6 @@ import { OrganisationTypeDialog } from './organisation-type-dialog';
       [columns]="columns"
       [rows]="rows()"
       [serverSide]="true"
-      [showEmptyMessage]="false"
       [total]="total()"
       [page]="page()"
       [pageSize]="pageSize()"

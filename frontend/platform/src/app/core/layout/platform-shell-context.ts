@@ -32,7 +32,7 @@ export class PlatformShellContext extends ShellContext {
     return {
       name: user.name,
       subtitle: 'Super admin',
-      details: ['Super admin', user.email],
+      details: ['Super admin', user.email ?? user.username],
       chips: ['Super admin'],
     };
   });

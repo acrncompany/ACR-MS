@@ -74,7 +74,6 @@ async function main(): Promise<void> {
         primaryColor: null,
         idleTimeoutMinutes: null,
         defaultLocale: 'en-IN',
-        codePrefixes: { client: null },
         branch: {
           code: 'HQ',
           name: 'Head office',

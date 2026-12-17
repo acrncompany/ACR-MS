@@ -96,6 +96,11 @@ export const envSchema = z
       .default('acrms_rt'),
     /** Cookie path: the refresh token is only sent to the auth endpoints. */
     REFRESH_COOKIE_PATH: z.string().startsWith('/').default('/api/v1/auth'),
+    /**
+     * Password policy for tenant AND platform users: `strict` (default, production) or `relaxed`
+     * (TESTING ONLY: any 6+ characters). A loud warning is logged at startup while relaxed.
+     */
+    PASSWORD_POLICY: z.enum(['strict', 'relaxed']).default('strict'),
     /** Failed logins before the account is locked. */
     LOGIN_MAX_FAILURES: z.coerce.number().int().min(1).default(5),
     /** How long an account stays locked after too many failures. */

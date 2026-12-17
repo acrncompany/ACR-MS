@@ -458,6 +458,101 @@ describe('permanent codes', () => {
     expect(removed.body.code).toBe('HAS_LOGIN');
   });
 
+  it('links a login to a CA or CMA article (one login per article, never employee AND article)', async () => {
+    const cma = await api('post', '/hr/cma', board, {
+      firstName: 'Cma',
+      lastName: 'Article',
+      joinDate: '2026-04-01',
+    });
+    expect(cma.status).toBe(201);
+    const options = await api('get', '/hr/cma/options', board);
+    expect(options.status).toBe(200);
+    expect(options.body.some((o: { id: string }) => o.id === cma.body.id)).toBe(true);
+
+    const username = `cma.${randomUUID().slice(0, 6)}`;
+    const linked = await api('post', '/users', manager, {
+      name: 'Cma Article',
+      username,
+      articleId: cma.body.id,
+      positionId: A.positions.lead,
+      generateTemporaryPassword: true,
+    });
+    expect(linked.status).toBe(201);
+    expect(linked.body.user.articleId).toBe(cma.body.id);
+    expect(linked.body.user.employeeId).toBeNull();
+    expect(linked.body.user.employeeCode).toBe(cma.body.code);
+
+    // One login per article.
+    const second = await api('post', '/users', manager, {
+      name: 'Second Login',
+      username: `second.${randomUUID().slice(0, 6)}`,
+      articleId: cma.body.id,
+      positionId: A.positions.lead,
+      generateTemporaryPassword: true,
+    });
+    expect(second.status).toBe(409);
+    // Both links at once is a 400.
+    const employee = await api('post', '/hr/employees', board, {
+      firstName: 'Both',
+      lastName: 'Links',
+      joinDate: '2026-04-01',
+    });
+    const both = await api('post', '/users', manager, {
+      name: 'Both Links',
+      username: `both.${randomUUID().slice(0, 6)}`,
+      employeeId: employee.body.id,
+      articleId: cma.body.id,
+      positionId: A.positions.lead,
+      generateTemporaryPassword: true,
+    });
+    expect(both.status).toBe(400);
+    // An article with a login cannot be hard-deleted.
+    const removed = await api('delete', `/hr/cma/${cma.body.id}`, board);
+    expect(removed.status).toBe(409);
+    expect(removed.body.code).toBe('HAS_LOGIN');
+  });
+
+  it('a Board login for a linked person takes dates, address and manager from People', async () => {
+    // The People manager, with a login of its own.
+    const boss = await api('post', '/hr/employees', board, {
+      firstName: 'People',
+      lastName: 'Boss',
+      joinDate: '2025-01-01',
+    });
+    expect(boss.status).toBe(201);
+    const bossLogin = await api('post', '/users', board, {
+      name: 'People Boss',
+      username: `boss.${randomUUID().slice(0, 6)}`,
+      employeeId: boss.body.id,
+      positionId: A.positions.lead,
+      managerId: null,
+      generateTemporaryPassword: true,
+    });
+    expect(bossLogin.status).toBe(201);
+
+    const ca = await api('post', '/hr/articles', board, {
+      firstName: 'Ca',
+      lastName: 'Article',
+      joinDate: '2026-04-01',
+      dateOfBirth: '2000-05-06',
+      reportingManagerId: boss.body.id,
+      address: { houseName: 'Rose Villa', postOffice: 'Kaloor', district: 'Ernakulam', pinCode: 682017, state: 'Kerala' },
+    });
+    expect(ca.status).toBe(201);
+    const linked = await api('post', '/users', board, {
+      name: 'Ca Article',
+      username: `ca.${randomUUID().slice(0, 6)}`,
+      articleId: ca.body.id,
+      positionId: A.positions.lead,
+      generateTemporaryPassword: true,
+    });
+    expect(linked.status).toBe(201);
+    expect(linked.body.user.managerId).toBe(bossLogin.body.user.id);
+    expect(linked.body.user.dateOfBirth).toBe('2000-05-06');
+    expect(linked.body.user.dateOfJoining).toBe('2026-04-01');
+    expect(linked.body.user.address).toBe('Rose Villa, Kaloor, Ernakulam, Kerala, 682017');
+  });
+
   it('requires a username when no employee is linked and refuses code-like names', async () => {
     const base = { name: 'No Name', positionId: A.positions.lead, generateTemporaryPassword: true };
     const missing = await api('post', '/users', manager, base);

@@ -53,7 +53,7 @@ export class TenantAuditPage {
     return this.items().map((r) => ({
       when: formatDateTime(r.at, this.locale),
       action: r.action,
-      admin: r.actor ? `${r.actor.name} (${r.actor.email})` : 'System',
+      admin: r.actor ? `${r.actor.name} (${r.actor.username})` : 'System',
       tenant: tenant ? `${tenant.firmCode} · ${tenant.name}` : '',
       target: r.targetId ? `${r.targetType} ${r.targetId}` : r.targetType,
       reason: r.reason,

@@ -21,7 +21,7 @@ export interface PlatformAuditPage {
 
 export interface PlatformAuditFilters {
   actions: string[];
-  admins: { id: string; name: string; email: string; isActive: boolean }[];
+  admins: { id: string; name: string; username: string; email: string | null; isActive: boolean }[];
 }
 
 /**
